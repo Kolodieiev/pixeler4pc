@@ -5,6 +5,7 @@
 #include "pixeler/config/cpu_config.hpp"
 #include "pixeler/config/graphics_config.hpp"
 #include "pixeler/config/ui_config.hpp"
+#include "pixeler/src/bus/I2S_Out_Bus.h"
 
 namespace pixeler
 {
@@ -40,6 +41,7 @@ namespace pixeler
           log_i("Вікно було закрито. Вихід");
           window.close();
           delete context;
+          _i2s_out.deinit();
           return;
         }
         else if (const sf::Event::KeyPressed* key_pressed = event->getIf<sf::Event::KeyPressed>())
