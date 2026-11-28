@@ -14,14 +14,19 @@ static constexpr uint32_t CHANNEL_COUNT{2u};
 static constexpr size_t STEREO_FRAME_SAMPLES{2u};
 static constexpr size_t CHUNK_SAMPLES{512u};
 static constexpr size_t RING_CAPACITY{4096u};
+static constexpr size_t RING_MASK{RING_CAPACITY - 1u};
 static constexpr uint32_t UNDERRUN_WAIT_MS{5u};
+static constexpr int16_t SILENCE_CHUNK[CHUNK_SAMPLES]{};
+
+static_assert((RING_CAPACITY & RING_MASK) == 0u && RING_CAPACITY >= STEREO_FRAME_SAMPLES, "RING_CAPACITY must be a power of 2 >= 2");
+static_assert((CHUNK_SAMPLES & 1u) == 0u && CHUNK_SAMPLES > 0u, "CHUNK_SAMPLES must be a non-zero even number");
 
 namespace pixeler
 {
   class I2S_Out_Bus::StreamImpl
   {
   public:
-    bool init(const uint32_t sample_rate)
+    bool init(uint32_t sample_rate)
     {
       std::lock_guard<std::mutex> ctrl_lock(_ctrl_mutex);
       if (_is_inited.load(std::memory_order_acquire))
@@ -38,18 +43,17 @@ namespace pixeler
         _head = 0u;
         _tail = 0u;
         _count = 0u;
-        _sample_rate = sample_rate;
         _is_enabled = false;
         _is_stopping = false;
       }
 
-      _sf_stream = std::make_unique<SfmlStream>(*this, _sample_rate);
+      _sf_stream = std::make_unique<SfmlStream>(*this, sample_rate);
       _is_inited.store(true, std::memory_order_release);
       log_i("I2S-вихід (SFML) успішно ініціалізовано");
       return true;
     }
 
-    void reconfigSampleRate(const uint32_t sample_rate)
+    void reconfigSampleRate(uint32_t sample_rate)
     {
       std::lock_guard<std::mutex> ctrl_lock(_ctrl_mutex);
       if (!_is_inited.load(std::memory_order_acquire))
@@ -73,18 +77,21 @@ namespace pixeler
         _head = 0u;
         _tail = 0u;
         _count = 0u;
-        _sample_rate = sample_rate;
         _is_stopping = false;
         _is_enabled = true;
       }
 
       _sf_stream->play();
-    }
+      if (_sf_stream->getStatus() != sf::SoundSource::Status::Playing)
+      {
+        {
+          std::lock_guard<std::mutex> data_lock(_data_mutex);
+          _is_enabled = false;
+        }
 
-    void setI2SCommFMT_LSB(const bool comm_fmt)
-    {
-      std::lock_guard<std::mutex> ctrl_lock(_ctrl_mutex);
-      _comm_fmt = comm_fmt;
+        _cv_space.notify_all();
+        log_e("Помилка запуску аудіопотоку SFML після зміни частоти");
+      }
     }
 
     void deinit()
@@ -125,6 +132,18 @@ namespace pixeler
       }
 
       _sf_stream->play();
+      if (_sf_stream->getStatus() != sf::SoundSource::Status::Playing)
+      {
+        {
+          std::lock_guard<std::mutex> data_lock(_data_mutex);
+          _is_enabled = false;
+        }
+
+        _cv_space.notify_all();
+        log_e("Помилка запуску аудіопотоку SFML");
+        return ESP_FAIL;
+      }
+
       return ESP_OK;
     }
 
@@ -152,7 +171,7 @@ namespace pixeler
       _cv_space.notify_all();
     }
 
-    size_t write(const int16_t* buffer, const size_t buff_len, const bool only_left_chan)
+    size_t write(const int16_t* buffer, size_t buff_len, bool only_left_chan)
     {
       if (!_is_inited.load(std::memory_order_acquire))
       {
@@ -160,19 +179,19 @@ namespace pixeler
         return 0u;
       }
 
-      if (!buffer || buff_len == 0u)
+      const size_t aligned_len = only_left_chan ? buff_len : (buff_len & ~size_t{1u});
+      if (!buffer || aligned_len == 0u)
         return 0u;
 
       size_t total_written_samples{0u};
       size_t src_index{0u};
 
-      while (src_index < buff_len)
+      while (src_index < aligned_len)
       {
         std::unique_lock<std::mutex> lock(_data_mutex);
 
-        const size_t min_space = only_left_chan ? STEREO_FRAME_SAMPLES : 1u;
-        _cv_space.wait(lock, [this, min_space]()
-                       { return (RING_CAPACITY - _count) >= min_space || !_is_enabled || _is_stopping; });
+        _cv_space.wait(lock, [this]()
+                       { return (RING_CAPACITY - _count) >= STEREO_FRAME_SAMPLES || !_is_enabled || _is_stopping; });
 
         if (!_is_enabled || _is_stopping)
           break;
@@ -181,7 +200,7 @@ namespace pixeler
 
         if (!only_left_chan)
         {
-          const size_t to_write = std::min(buff_len - src_index, free_space);
+          const size_t to_write = std::min(aligned_len - src_index, free_space) & ~size_t{1u};
           const size_t first_part = std::min(to_write, RING_CAPACITY - _head);
 
           std::memcpy(_ring + _head, buffer + src_index, first_part * sizeof(int16_t));
@@ -189,24 +208,22 @@ namespace pixeler
           if (second_part > 0u)
             std::memcpy(_ring, buffer + src_index + first_part, second_part * sizeof(int16_t));
 
-          _head = (_head + to_write) % RING_CAPACITY;
+          _head = (_head + to_write) & RING_MASK;
           _count += to_write;
           src_index += to_write;
           total_written_samples += to_write;
         }
         else
         {
-          const size_t pairs_fit = std::min(buff_len - src_index, free_space / STEREO_FRAME_SAMPLES);
+          const size_t pairs_fit = std::min(aligned_len - src_index, free_space / STEREO_FRAME_SAMPLES);
+          const int16_t* src = buffer + src_index;
+
           for (size_t i{0u}; i < pairs_fit; ++i)
           {
-            const int16_t sample = buffer[src_index + i];
+            const int16_t sample = *src++;
             _ring[_head] = sample;
-            if (++_head == RING_CAPACITY)
-              _head = 0u;
-
-            _ring[_head] = sample;
-            if (++_head == RING_CAPACITY)
-              _head = 0u;
+            _ring[_head + 1u] = sample;
+            _head = (_head + STEREO_FRAME_SAMPLES) & RING_MASK;
           }
 
           const size_t samples_added = pairs_fit * STEREO_FRAME_SAMPLES;
@@ -224,14 +241,18 @@ namespace pixeler
 
     bool isInited() const
     {
-      return _is_inited.load(std::memory_order_acquire);
+      const bool is_inited = _is_inited.load(std::memory_order_acquire);
+      if (!is_inited)
+        log_e("I2S вихід не ініціалізовано");
+
+      return is_inited;
     }
 
   private:
     class SfmlStream final : public sf::SoundStream
     {
     public:
-      SfmlStream(StreamImpl& owner, const uint32_t sample_rate) : _owner{owner}
+      SfmlStream(StreamImpl& owner, uint32_t sample_rate) : _owner{owner}
       {
         initialize(CHANNEL_COUNT, sample_rate, {sf::SoundChannel::FrontLeft, sf::SoundChannel::FrontRight});
       }
@@ -247,7 +268,7 @@ namespace pixeler
         return _owner.pullChunk(data);
       }
 
-      void onSeek(const sf::Time /*time_offset*/) override
+      void onSeek(sf::Time) override
       {
       }
 
@@ -269,8 +290,8 @@ namespace pixeler
 
       if (to_read == 0u)
       {
-        std::memset(_out_chunk, 0, sizeof(_out_chunk));
-        data.samples = _out_chunk;
+        lock.unlock();
+        data.samples = SILENCE_CHUNK;
         data.sampleCount = CHUNK_SAMPLES;
         return true;
       }
@@ -281,7 +302,7 @@ namespace pixeler
       if (second_part > 0u)
         std::memcpy(_out_chunk + first_part, _ring, second_part * sizeof(int16_t));
 
-      _tail = (_tail + to_read) % RING_CAPACITY;
+      _tail = (_tail + to_read) & RING_MASK;
       _count -= to_read;
 
       lock.unlock();
@@ -316,13 +337,11 @@ namespace pixeler
     size_t _head{0u};
     size_t _tail{0u};
     size_t _count{0u};
-    uint32_t _sample_rate{16000u};
     int16_t _ring[RING_CAPACITY]{};
     int16_t _out_chunk[CHUNK_SAMPLES]{};
     std::atomic<bool> _is_inited{false};
     bool _is_enabled{false};
     bool _is_stopping{false};
-    bool _comm_fmt{false};
   };
 
   I2S_Out_Bus::I2S_Out_Bus() : _impl{new StreamImpl()}
@@ -339,19 +358,18 @@ namespace pixeler
     }
   }
 
-  bool I2S_Out_Bus::init(const uint32_t sample_rate)
+  bool I2S_Out_Bus::init(uint32_t sample_rate)
   {
     return _impl->init(sample_rate);
   }
 
-  void I2S_Out_Bus::reconfigSampleRate(const uint32_t sample_rate)
+  void I2S_Out_Bus::reconfigSampleRate(uint32_t sample_rate)
   {
     _impl->reconfigSampleRate(sample_rate);
   }
 
-  void I2S_Out_Bus::setI2SCommFMT_LSB(const bool comm_fmt)
+  void I2S_Out_Bus::setI2SCommFMT_LSB(bool)
   {
-    _impl->setI2SCommFMT_LSB(comm_fmt);
   }
 
   void I2S_Out_Bus::deinit()
@@ -374,7 +392,7 @@ namespace pixeler
     _impl->clearBuffer();
   }
 
-  size_t I2S_Out_Bus::write(const int16_t* buffer, const size_t buff_len, const bool only_left_chan)
+  size_t I2S_Out_Bus::write(const int16_t* buffer, size_t buff_len, bool only_left_chan)
   {
     return _impl->write(buffer, buff_len, only_left_chan);
   }
