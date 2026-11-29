@@ -17,6 +17,7 @@ namespace pixeler
     //---------------------------------------
 
     sf::RenderWindow window{sf::VideoMode({UI_WIDTH, UI_HEIGHT}), WINDOW_TITLE};
+    window.setKeyRepeatEnabled(false);
 
     const sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
     window.setPosition({(static_cast<int>(desktop.size.x) - static_cast<int>(UI_WIDTH)) / 2,
@@ -96,6 +97,24 @@ namespace pixeler
               break;
           }
         }
+        else if (event->is<sf::Event::FocusLost>())
+        {
+          _input.__setState(BtnID::BTN_UP, false);
+          _input.__setState(BtnID::BTN_DOWN, false);
+          _input.__setState(BtnID::BTN_LEFT, false);
+          _input.__setState(BtnID::BTN_RIGHT, false);
+          _input.__setState(BtnID::BTN_OK, false);
+          _input.__setState(BtnID::BTN_BACK, false);
+
+#ifdef TOUCHSCREEN_SUPPORT
+          if (is_left_down || is_right_down)
+          {
+            is_left_down = false;
+            is_right_down = false;
+            _input.__setTouchState(false, 0, 0);
+          }
+#endif  // TOUCHSCREEN_SUPPORT
+        }
 #ifdef TOUCHSCREEN_SUPPORT
         else if (const sf::Event::MouseButtonPressed* mouse_pressed = event->getIf<sf::Event::MouseButtonPressed>())
         {
@@ -120,15 +139,6 @@ namespace pixeler
         {
           if (is_left_down || is_right_down)
             _input.__setTouchState(true, mouse_moved->position.x, mouse_moved->position.y);
-        }
-        else if (event->is<sf::Event::FocusLost>())
-        {
-          if (is_left_down || is_right_down)
-          {
-            is_left_down = false;
-            is_right_down = false;
-            _input.__setTouchState(false, 0, 0);
-          }
         }
 #endif  // TOUCHSCREEN_SUPPORT
       }

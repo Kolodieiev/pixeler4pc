@@ -61,6 +61,7 @@ namespace pixeler
     bool _is_pressed{false};
     bool _is_released{false};
     bool _is_enabled{false};
+    bool _is_phys_down{false};
 
     void updateState();
   };

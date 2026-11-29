@@ -33,6 +33,12 @@ namespace pixeler
 
   void Input::__update()
   {
+    for (auto& entry : _buttons)
+    {
+      entry.second.reset();
+      entry.second.__update();
+    }
+
 #ifdef TOUCHSCREEN_SUPPORT
     if (_touchscreen)
     {

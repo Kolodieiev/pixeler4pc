@@ -33,25 +33,13 @@ namespace pixeler
       _is_locked = false;
     }
 
+    _is_holded = _is_phys_down;
     updateState();
   }
 
   void Button::__extUpdate(bool is_holded)
   {
-    if (!_is_enabled)
-      return;
-
-    if (_is_locked)
-    {
-      if (millis() - _lock_time < _lock_duration)
-        return;
-
-      _is_locked = false;
-    }
-
-    _is_holded = is_holded;
-
-    updateState();
+    _is_phys_down = is_holded;
   }
 
   void Button::updateState()
