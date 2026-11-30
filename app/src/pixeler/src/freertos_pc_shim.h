@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <queue>
@@ -16,6 +17,7 @@
 
 using TaskFunction_t = void (*)(void*);
 using BaseType_t = int;
+using UBaseType_t = unsigned int;
 using TickType_t = uint32_t;
 
 constexpr int pdTRUE = 1;
@@ -23,6 +25,24 @@ constexpr int pdFALSE = 0;
 
 constexpr BaseType_t pdPASS = 1;
 constexpr BaseType_t pdFAIL = 0;
+
+// ---- критичні секції (portMUX) ----
+using portMUX_TYPE = std::recursive_mutex;
+#define portMUX_INITIALIZER_UNLOCKED \
+  {                                  \
+  }
+
+inline void portENTER_CRITICAL(portMUX_TYPE* mux)
+{
+  if (mux)
+    mux->lock();
+}
+
+inline void portEXIT_CRITICAL(portMUX_TYPE* mux)
+{
+  if (mux)
+    mux->unlock();
+}
 
 // Кидається з vTaskDelete(nullptr) для штатного завершення поточного таска.
 // Перехоплюється у обгортці, створеній xTaskCreatePinnedToCore.
@@ -60,12 +80,65 @@ inline BaseType_t xTaskCreatePinnedToCore(
   }
 }
 
-using SemaphoreHandle_t = std::mutex*;
+// ---- м'ютекси та бінарні семафори ----
 constexpr unsigned long portMAX_DELAY = (unsigned long)-1;
+
+class SemaphoreImpl
+{
+public:
+  explicit SemaphoreImpl(bool initially_available) : _available(initially_available) {}
+
+  BaseType_t take(unsigned long timeout_ms)
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+
+    if (timeout_ms == portMAX_DELAY)
+    {
+      _cv.wait(lock, [this]
+               { return _available; });
+    }
+    else if (timeout_ms == 0)
+    {
+      if (!_available)
+        return pdFALSE;
+    }
+    else
+    {
+      if (!_cv.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this]
+                        { return _available; }))
+        return pdFALSE;
+    }
+
+    _available = false;
+    return pdTRUE;
+  }
+
+  BaseType_t give()
+  {
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      _available = true;
+    }
+    _cv.notify_one();
+    return pdTRUE;
+  }
+
+private:
+  std::mutex _mutex;
+  std::condition_variable _cv;
+  bool _available;
+};
+
+using SemaphoreHandle_t = SemaphoreImpl*;
 
 inline SemaphoreHandle_t xSemaphoreCreateMutex()
 {
-  return new std::mutex();
+  return new SemaphoreImpl(true);
+}
+
+inline SemaphoreHandle_t xSemaphoreCreateBinary()
+{
+  return new SemaphoreImpl(false);
 }
 
 inline void vSemaphoreDelete(SemaphoreHandle_t handle)
@@ -73,35 +146,21 @@ inline void vSemaphoreDelete(SemaphoreHandle_t handle)
   delete handle;
 }
 
-inline bool xSemaphoreTake(SemaphoreHandle_t handle, unsigned long timeout_ms)
+inline BaseType_t xSemaphoreTake(SemaphoreHandle_t handle, unsigned long timeout_ms)
 {
-  using namespace std::chrono;
-
-  if (timeout_ms == portMAX_DELAY)
-  {
-    handle->lock();
-    return true;
-  }
-
-  auto start = steady_clock::now();
-  while (!handle->try_lock())
-  {
-    if (duration_cast<milliseconds>(steady_clock::now() - start).count() >= timeout_ms)
-      return false;
-    std::this_thread::sleep_for(milliseconds(1));
-  }
-  return true;
+  return handle ? handle->take(timeout_ms) : pdFALSE;
 }
 
-inline void xSemaphoreGive(SemaphoreHandle_t handle)
+inline BaseType_t xSemaphoreGive(SemaphoreHandle_t handle)
 {
-  handle->unlock();
+  return handle ? handle->give() : pdFALSE;
 }
 
 inline TickType_t pdMS_TO_TICKS(unsigned long ms)
 {
   return static_cast<TickType_t>(ms);
 }
+
 // ---- TaskHandle_t: обгортка над std::thread::id, що підтримує ініціалізацію nullptr'ом ----
 class TaskHandleImpl
 {
