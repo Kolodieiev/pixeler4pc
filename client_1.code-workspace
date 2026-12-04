@@ -8,6 +8,9 @@
     "cmake.buildDirectory": "${workspaceFolder}/build-client-1",
     "cmake.testEnvironment": {
       "PIXELER_BIND_IP": "127.0.0.3"
+    },
+    "terminal.integrated.env.linux": {
+      "PIXELER_BIND_IP": "127.0.0.3"
     }
   }
 }
