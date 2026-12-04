@@ -99,6 +99,9 @@ const char STR_SERV_NAME[] = "Назва сервера";
 const char STR_SERV_PWD[] = "Пароль до сервера";
 
 //
+const char STR_PREF_WIFI_AUTOCONNECT[] = "wifiautoconn";
+const char STR_PREF_WIFI_LAST_SSID[] = "lastssid";
+//
 
 const char STR_EMPTY_BAT[] = "0.00";
 

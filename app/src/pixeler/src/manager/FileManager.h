@@ -14,7 +14,7 @@
 
 #include "defines.h"
 #include "file/FileInfo.h"
-#include "pixeler/config/sd_config.hpp"
+#include "config/sd_config.hpp"
 
 namespace pixeler
 {
