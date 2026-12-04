@@ -4,7 +4,7 @@
 #include "./lua_iwidget.h"
 #include "./lua_label.h"
 #include "./lua_widget_helper.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/IWidget.h"
 #include "widget/image/Image.h"
 #include "widget/menu/item/MenuItem.h"

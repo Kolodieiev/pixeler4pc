@@ -1,7 +1,7 @@
 #include "lua_image.h"
 
 #include "./lua_iwidget.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "manager/ResManager.h"
 #include "manager/res/ImageResource.h"
 #include "widget/image/Image.h"

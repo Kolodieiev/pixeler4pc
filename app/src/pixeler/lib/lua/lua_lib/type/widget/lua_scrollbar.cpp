@@ -1,7 +1,7 @@
 #include "lua_scrollbar.h"
 
 #include "lua_iwidget.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/scrollbar/ScrollBar.h"
 
 using namespace pixeler;

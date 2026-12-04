@@ -13,11 +13,10 @@
 #include "../defines.h"
 #include "../driver/graphics/DisplayWrapper.h"
 #include "../driver/input/Input.h"
-#include "../freertos_pc_shim.h"
 #include "../widget/IWidgetContainer.h"
 #include "../widget/notification/Notification.h"
 #include "../widget/text/Label.h"
-#include "pixeler/config/cpu_config.hpp"
+#include "config/cpu_config.hpp"
 
 namespace pixeler
 {
@@ -42,7 +41,7 @@ namespace pixeler
      * яка повинна бути виконана в потоці UI
      * @param timeout_ms Максимальний час очікування(мілісекунд) вільного місця в черзі,
      * за замовчуванням - неблокуючий виклик
-     * @return true - якщо функцію успішно додано в чергу. 
+     * @return true - якщо функцію успішно додано в чергу.
      * @return false - якщо черга переповнена і час очікування вичерпано
      */
     bool post(std::function<void()> task, unsigned long timeout_ms = 0);

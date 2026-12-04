@@ -1,7 +1,7 @@
 #include "lua_keyboard_row.h"
 
 #include "lua_iwidget_cont.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/keyboard/KeyboardRow.h"
 
 using namespace pixeler;

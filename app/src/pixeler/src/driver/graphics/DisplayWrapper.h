@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #include "Arduino_GFX/Arduino_Canvas.h"
-#include "pixeler/config/graphics_config.hpp"
+#include "config/graphics_config.hpp"
 #include "defines.h"
 
 #define WDT_GUARD_TIME 1000UL

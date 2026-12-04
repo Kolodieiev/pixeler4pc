@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../../defines.h"
-#include "pixeler/config/input_config.hpp"
+#include "config/input_config.hpp"
 
 #ifdef TOUCHSCREEN_SUPPORT
 

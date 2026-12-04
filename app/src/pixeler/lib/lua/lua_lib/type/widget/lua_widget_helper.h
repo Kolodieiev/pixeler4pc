@@ -1,5 +1,5 @@
 #pragma once
-#include "pixeler/lib/lua/lua.h"
+#include "lib/lua/lua.h"
 
 /**
  * @brief Перевіряє, чи належить об'єкт з вказаною позицією на стеку до вказаного типу.

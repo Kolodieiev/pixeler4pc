@@ -18,7 +18,7 @@
 #include "./lua_textbox.h"
 #include "./lua_toggle_item.h"
 #include "./lua_toggle_switch.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/IWidgetContainer.h"
 #include "vector"
 

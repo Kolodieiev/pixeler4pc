@@ -1,6 +1,6 @@
 #include "lua_widget_helper.h"
 
-#include "pixeler/lib/lua/lua.h"
+#include "lib/lua/lua.h"
 
 bool lua_is_instance(lua_State* L, int index, const char* type_name)
 {

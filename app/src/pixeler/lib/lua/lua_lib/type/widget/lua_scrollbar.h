@@ -1,5 +1,5 @@
 #pragma once
-#include "pixeler/lib/lua/lua.h"
+#include "lib/lua/lua.h"
 
 const char STR_TYPE_NAME_SCROLLBAR[] = "ScrollBar";
 

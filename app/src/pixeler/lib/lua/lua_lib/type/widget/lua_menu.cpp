@@ -3,7 +3,7 @@
 #include "./lua_iwidget_cont.h"
 #include "./lua_menu_item.h"
 #include "./lua_widget_helper.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/menu/FixedMenu.h"
 
 using namespace pixeler;

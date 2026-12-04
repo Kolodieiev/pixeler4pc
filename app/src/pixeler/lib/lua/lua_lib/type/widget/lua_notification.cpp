@@ -2,7 +2,7 @@
 
 #include "lua_iwidget.h"
 #include "lua_label.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/notification/Notification.h"
 
 using namespace pixeler;

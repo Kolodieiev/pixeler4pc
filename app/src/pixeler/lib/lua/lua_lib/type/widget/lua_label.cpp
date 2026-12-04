@@ -3,8 +3,8 @@
 #include "./lua_iwidget.h"
 #include "./lua_widget_helper.h"
 #include "lua_image.h"
-#include "pixeler/lib/lua/lua_lib/helper/lua_helper.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/lua_lib/helper/lua_helper.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/image/Image.h"
 #include "widget/text/Label.h"
 

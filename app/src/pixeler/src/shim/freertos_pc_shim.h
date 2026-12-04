@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <future>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -50,19 +52,88 @@ struct TaskDeletedException
 {
 };
 
+struct TaskSuspendedException
+{
+};
+
+class TaskControl
+{
+public:
+  void waitForDeletion()
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    _cv.wait(lock, [this] { return _delete_requested; });
+  }
+
+  void requestDeletionAndWait()
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    _delete_requested = true;
+    _cv.notify_all();
+    _cv.wait(lock, [this] { return _finished; });
+  }
+
+  void finish()
+  {
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      _finished = true;
+    }
+    _cv.notify_all();
+  }
+
+private:
+  std::mutex _mutex;
+  std::condition_variable _cv;
+  bool _delete_requested{false};
+  bool _finished{false};
+};
+
+class TaskHandleImpl
+{
+public:
+  TaskHandleImpl() = default;
+  TaskHandleImpl(std::nullptr_t) {}
+  TaskHandleImpl(std::thread::id id) : _id(id), _valid(true) {}
+  TaskHandleImpl(std::thread::id id, std::shared_ptr<TaskControl> control)
+      : _control(std::move(control)), _id(id), _valid(true) {}
+  explicit operator bool() const { return _valid; }
+  const std::shared_ptr<TaskControl>& control() const { return _control; }
+
+  bool operator==(const TaskHandleImpl& other) const
+  {
+    return _valid == other._valid && (!_valid || _id == other._id);
+  }
+  bool operator!=(const TaskHandleImpl& other) const
+  {
+    return !(*this == other);
+  }
+
+private:
+  std::shared_ptr<TaskControl> _control;
+  std::thread::id _id{};
+  bool _valid{false};
+};
+
+using TaskHandle_t = TaskHandleImpl;
+
 inline BaseType_t xTaskCreatePinnedToCore(
     TaskFunction_t pvTaskCode,
     const char* pcName,
     uint32_t usStackDepth,
     void* pvParameters,
     uint32_t uxPriority,
-    void* pxCreatedTask,
+    TaskHandle_t* pxCreatedTask,
     int xCoreID)
 {
   try
   {
-    std::thread t([pvTaskCode, pvParameters]()
+    std::promise<void> ready;
+    std::future<void> ready_future = ready.get_future();
+    auto control = std::make_shared<TaskControl>();
+    std::thread t([pvTaskCode, pvParameters, control, ready_future = std::move(ready_future)]() mutable
                   {
+      ready_future.wait();
       try
       {
         pvTaskCode(pvParameters);
@@ -70,7 +141,15 @@ inline BaseType_t xTaskCreatePinnedToCore(
       catch (const TaskDeletedException&)
       {
         // vTaskDelete(nullptr) — штатне самовидалення, не помилка.
-      } });
+      }
+      catch (const TaskSuspendedException&)
+      {
+        control->waitForDeletion();
+      }
+      control->finish(); });
+    if (pxCreatedTask)
+      *pxCreatedTask = TaskHandle_t(t.get_id(), control);
+    ready.set_value();
     t.detach();
     return pdPASS;
   }
@@ -81,7 +160,7 @@ inline BaseType_t xTaskCreatePinnedToCore(
 }
 
 // ---- м'ютекси та бінарні семафори ----
-constexpr unsigned long portMAX_DELAY = (unsigned long)-1;
+constexpr TickType_t portMAX_DELAY = UINT32_MAX;
 
 class SemaphoreImpl
 {
@@ -161,30 +240,6 @@ inline TickType_t pdMS_TO_TICKS(unsigned long ms)
   return static_cast<TickType_t>(ms);
 }
 
-// ---- TaskHandle_t: обгортка над std::thread::id, що підтримує ініціалізацію nullptr'ом ----
-class TaskHandleImpl
-{
-public:
-  TaskHandleImpl() = default;
-  TaskHandleImpl(std::nullptr_t) {}
-  TaskHandleImpl(std::thread::id id) : _id(id), _valid(true) {}
-
-  bool operator==(const TaskHandleImpl& other) const
-  {
-    return _valid == other._valid && (!_valid || _id == other._id);
-  }
-  bool operator!=(const TaskHandleImpl& other) const
-  {
-    return !(*this == other);
-  }
-
-private:
-  std::thread::id _id{};
-  bool _valid{false};
-};
-
-using TaskHandle_t = TaskHandleImpl;
-
 inline TaskHandle_t xTaskGetCurrentTaskHandle()
 {
   return TaskHandle_t(std::this_thread::get_id());
@@ -194,11 +249,26 @@ inline void vTaskDelete(TaskHandle_t task_to_delete)
 {
   if (task_to_delete != nullptr && task_to_delete != xTaskGetCurrentTaskHandle())
   {
-    log_e("Підтримується лише самовидалення (nullptr або handle поточного таска). \nвидалення \"чужого\" таска не має ефекту");
+    if (task_to_delete.control())
+      task_to_delete.control()->requestDeletionAndWait();
+    else
+      log_e("Не вдалося видалити задачу без дескриптора керування");
     return;
   }
 
   throw TaskDeletedException();
+}
+
+inline void vTaskSuspend(TaskHandle_t task_to_suspend)
+{
+  if (task_to_suspend != nullptr && task_to_suspend != xTaskGetCurrentTaskHandle())
+  {
+    log_e("Призупинення іншої задачі не підтримується");
+    return;
+  }
+
+  // У shim підтримується завершальний suspend із подальшим vTaskDelete.
+  throw TaskSuspendedException();
 }
 
 // ---- черга ----
@@ -269,6 +339,12 @@ public:
     return true;
   }
 
+  UBaseType_t spacesAvailable()
+  {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return static_cast<UBaseType_t>(_depth - _queue.size());
+  }
+
 private:
   std::mutex _mutex;
   std::condition_variable _not_empty;
@@ -293,6 +369,11 @@ inline int xQueueSend(QueueHandle_t q, const void* item, TickType_t ticks_to_wai
 inline int xQueueReceive(QueueHandle_t q, void* out_item, TickType_t ticks_to_wait)
 {
   return q->receive(out_item, ticks_to_wait) ? pdTRUE : pdFALSE;
+}
+
+inline UBaseType_t uxQueueSpacesAvailable(QueueHandle_t q)
+{
+  return q->spacesAvailable();
 }
 
 inline void vQueueDelete(QueueHandle_t q)

@@ -8,7 +8,8 @@
 #include "../lua_lib/register/lua_mcu.h"
 //---------------------------------------------------------------------------------- Бібліотеки, які можна підключати та відключати
 #include "../lua_lib/require/lua_sd.h"
-
+#include "../lua_lib/require/lua_web.h"
+#include "../lua_lib/require/lua_wifi.h"
 //---------------------------------------------------------------------------------- Реєстрація користувацьких типів
 #include "../lua_lib/type/widget/lua_combo_item.h"
 #include "../lua_lib/type/widget/lua_empty_layout.h"
@@ -66,6 +67,10 @@ namespace pixeler
     const char* lib_name = luaL_checkstring(L, 1);
     if (strcmp(lib_name, STR_LIB_NAME_SD) == 0)
       lua_pushcfunction(L, lua_open_sd);
+    else if (strcmp(lib_name, STR_LIB_NAME_WIFI) == 0)
+      lua_pushcfunction(L, lua_open_wifi);
+    else if (strcmp(lib_name, STR_LIB_NAME_NET) == 0)
+      lua_pushcfunction(L, lua_open_web);
     else
       luaL_error(L, "Відсутній завантажувач для модуля: %s", lib_name);
 

@@ -2,10 +2,10 @@
 
 #include "context/IContext.h"
 #include "driver/graphics/DisplayWrapper.h"
-#include "pixeler/config/cpu_config.hpp"
-#include "pixeler/config/graphics_config.hpp"
-#include "pixeler/config/ui_config.hpp"
-#include "pixeler/src/bus/I2S_Out_Bus.h"
+#include "config/cpu_config.hpp"
+#include "config/graphics_config.hpp"
+#include "config/ui_config.hpp"
+#include "src/bus/I2S_Out_Bus.h"
 
 namespace pixeler
 {

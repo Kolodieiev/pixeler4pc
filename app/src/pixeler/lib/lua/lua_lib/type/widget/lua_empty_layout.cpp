@@ -1,7 +1,7 @@
 #include "lua_empty_layout.h"
 
 #include "./lua_iwidget_cont.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/layout/EmptyLayout.h"
 
 using namespace pixeler;

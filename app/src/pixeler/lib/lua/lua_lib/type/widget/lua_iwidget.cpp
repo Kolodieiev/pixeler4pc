@@ -1,7 +1,7 @@
 #include "lua_iwidget.h"
 
 #include "./lua_widget_helper.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/IWidget.h"
 
 using namespace pixeler;

@@ -2,7 +2,7 @@
 
 #include "manager/FileManager.h"
 //
-#include "pixeler/lib/lua/context/LuaContext.h"
+#include "lib/lua/context/LuaContext.h"
 #include "widget/notification/Notification.h"
 //
 #include "widget/image/Image.h"

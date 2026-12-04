@@ -1,7 +1,7 @@
 #include "lua_toggle_switch.h"
 
 #include "./lua_iwidget.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/toggle/ToggleSwitch.h"
 
 using namespace pixeler;

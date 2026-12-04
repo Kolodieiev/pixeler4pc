@@ -1,7 +1,7 @@
 #include "lua_progress.h"
 
 #include "./lua_iwidget.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/progress/ProgressBar.h"
 
 using namespace pixeler;

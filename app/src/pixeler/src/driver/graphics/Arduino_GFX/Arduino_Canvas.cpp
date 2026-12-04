@@ -10,7 +10,7 @@
 
 #include "float.h"
 #include "font/glcdfont.h"
-#include "pixeler/config/graphics_config.hpp"
+#include "config/graphics_config.hpp"
 
 Arduino_Canvas::Arduino_Canvas(int16_t w, int16_t h)
     : MAX_X{static_cast<uint16_t>(w - 1)},

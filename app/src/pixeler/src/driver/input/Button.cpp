@@ -1,6 +1,6 @@
 #include "Button.h"
 
-#include "pixeler/config/input_config.hpp"
+#include "config/input_config.hpp"
 
 namespace pixeler
 {

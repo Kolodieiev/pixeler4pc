@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(Pixeler4PC LANGUAGES CXX C)
 
+find_package(OpenSSL REQUIRED)
+find_package(Threads REQUIRED)
 set(EN_GIT_BUILD OFF) # GIT SFML 3.0.2
 set(EN_LOCAL_BUILD ON) # Локальний SFML 3.0.2
 set(EN_STATIC_SFML_LIB ON) # Локальний SFML 3.0.2. Якщо бібліотеки зібрані статично - ON. Інакше OFF.
@@ -38,9 +40,25 @@ add_executable(main ${CPP_SOURCES} ${C_SOURCES})
 
 set_source_files_properties(${C_SOURCES} PROPERTIES LANGUAGE C)
 
-target_include_directories(main PUBLIC
-    ${CMAKE_SOURCE_DIR}/src
-    ${CMAKE_SOURCE_DIR}/src/pixeler/src
+set(SHIM_ROOT "${CMAKE_SOURCE_DIR}/src/pixeler/src/shim")
+
+file(GLOB_RECURSE SHIM_ENTRIES LIST_DIRECTORIES true CONFIGURE_DEPENDS
+    "${SHIM_ROOT}/*"
+)
+
+set(SHIM_INCLUDE_DIRS "${SHIM_ROOT}")
+foreach(ENTRY IN LISTS SHIM_ENTRIES)
+    if(IS_DIRECTORY "${ENTRY}")
+        list(APPEND SHIM_INCLUDE_DIRS "${ENTRY}")
+    endif()
+endforeach()
+
+target_include_directories(main PRIVATE
+    "${CMAKE_SOURCE_DIR}/src"
+    "${CMAKE_SOURCE_DIR}/src/pixeler"
+    "${CMAKE_SOURCE_DIR}/src/pixeler/src"
+    "${CMAKE_SOURCE_DIR}/src/pixeler/src/shim"
+    ${SHIM_INCLUDE_DIRS}
 )
 
 target_compile_features(main PRIVATE cxx_std_20)
@@ -56,4 +74,4 @@ target_link_options(main PRIVATE
 )
 
 
-target_link_libraries(main PRIVATE SFML::Graphics SFML::Audio)
+target_link_libraries(main PRIVATE SFML::Graphics SFML::Audio OpenSSL::SSL OpenSSL::Crypto Threads::Threads)

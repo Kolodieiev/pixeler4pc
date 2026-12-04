@@ -10,7 +10,7 @@
 #include <cstdlib>
 
 #include "U8g2/u8g2.h"
-#include "pixeler/config/graphics_config.hpp"
+#include "config/graphics_config.hpp"
 #include "defines.h"
 
 #ifndef DEGTORAD

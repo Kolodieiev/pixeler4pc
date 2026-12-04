@@ -1,7 +1,7 @@
 #include "lua_spinbox.h"
 
 #include "lua_label.h"
-#include "pixeler/lib/lua/res/lua_strs.h"
+#include "lib/lua/res/lua_strs.h"
 #include "widget/spinbox/SpinBox.h"
 
 using namespace pixeler;

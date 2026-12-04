@@ -11,7 +11,7 @@
 #include <mutex>
 #include <thread>
 
-#include "String/WString.h"
+#include "WString.h"
 #include "freertos_pc_shim.h"
 
 //--------------------------------------------------------------------------
@@ -111,9 +111,9 @@ inline esp_err_t esp_timer_delete(esp_timer_handle_t timer)
 
 #define delay(ms) std::this_thread::sleep_for(std::chrono::milliseconds(ms))
 
-#define millis() (std::chrono::duration_cast<std::chrono::milliseconds>(   \
-                      std::chrono::steady_clock::now().time_since_epoch()) \
-                      .count())
+#define millis() static_cast<unsigned long>(std::chrono::duration_cast<std::chrono::milliseconds>(   \
+                                                std::chrono::steady_clock::now().time_since_epoch()) \
+                                                .count())
 
 inline bool setCpuFrequencyMhz(int ignored)
 {

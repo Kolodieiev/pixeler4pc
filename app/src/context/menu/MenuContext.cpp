@@ -12,6 +12,7 @@
 #include "context/games/GameListContext.h"
 #include "context/home/HomeContext.h"
 #include "context/menu/MenuContext.h"
+#include "context/wifi/WiFiContext.h"
 #include "widget/layout/EmptyLayout.h"
 #include "widget/menu/item/MenuItem.h"
 
@@ -221,6 +222,9 @@ void MenuContext::ok()
       break;
     case ID_ITEM_GAMES:
       context = new GameListContext();
+      break;
+    case ID_ITEM_WIFI:
+      context = new WiFiContext();
       break;
     default:
       log_e("Невідомий ідентифікатор контексту: %u", id);
