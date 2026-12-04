@@ -45,6 +45,71 @@ struct NetworkClient::State
 
 NetworkClient::NetworkClient() : _state(std::make_shared<State>()) {}
 NetworkClient::~NetworkClient() = default;
+
+void NetworkClient::clear()
+{
+  uint8_t buffer[512];
+  while (available() > 0)
+  {
+    if (read(buffer, sizeof(buffer)) <= 0)
+      break;
+  }
+}
+
+size_t NetworkClient::write(Stream& stream)
+{
+  uint8_t buffer[1024];
+  size_t total = 0;
+  while (stream.available() > 0)
+  {
+    const size_t count = stream.readBytes(buffer, std::min<size_t>(stream.available(), sizeof(buffer)));
+    if (!count)
+      break;
+    const size_t sent = write(buffer, count);
+    total += sent;
+    if (sent != count)
+      break;
+  }
+  return total;
+}
+
+bool NetworkClient::adoptSocket(int fd)
+{
+  if (!WiFi.__networkReady())
+  {
+    ::close(fd);
+    return false;
+  }
+  const auto epoch = WiFi.__networkEpoch();
+  const uint32_t network_generation = epoch->load();
+  std::lock_guard<std::recursive_mutex> lock(_state->mutex);
+  const uint32_t generation = ++_state->generation;
+  _state->network_epoch = epoch;
+  _state->network_generation = network_generation;
+  _state->socket = fd;
+  const std::weak_ptr<State> weak_state = _state;
+  auto endpoint = std::make_shared<PcNetworkEndpoint>([weak_state, generation, fd]()
+  {
+    if (const auto active = weak_state.lock())
+    {
+      std::lock_guard<std::recursive_mutex> guard(active->mutex);
+      if (active->generation == generation && active->socket.load() == fd)
+      {
+        ++active->generation;
+        active->socket = -1;
+        ::shutdown(fd, SHUT_RDWR);
+        ::close(fd);
+      }
+    }
+  });
+  _state->endpoint = endpoint;
+  if (!WiFi.__registerNetworkEndpoint(endpoint, network_generation))
+  {
+    stop();
+    return false;
+  }
+  return true;
+}
 std::recursive_mutex& NetworkClient::socketMutex() const { return _state->mutex; }
 int NetworkClient::socketFd() const
 {

@@ -21,6 +21,7 @@ public:
     return count;
   }
   size_t write(const char* text) { return text ? write(reinterpret_cast<const uint8_t*>(text), std::strlen(text)) : 0; }
+  size_t write(const char* data, size_t size) { return write(reinterpret_cast<const uint8_t*>(data), size); }
   size_t print(const String& value) { return write(reinterpret_cast<const uint8_t*>(value.c_str()), value.length()); }
   size_t print(const char* value) { return write(value); }
   size_t print(const Printable& value) { return value.printTo(*this); }

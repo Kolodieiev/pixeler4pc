@@ -2,6 +2,7 @@
 
 #include <byteswap.h>
 
+#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -12,7 +13,17 @@
 #include <thread>
 
 #include "WString.h"
+#include "WCharacter.h"
 #include "freertos_pc_shim.h"
+#include "shim/Esp.h"
+
+inline UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t task)
+{
+  (void)task;
+  return 0;
+}
+
+#define __unused __attribute__((__unused__))
 
 //--------------------------------------------------------------------------
 using esp_err_t = int;
@@ -29,6 +40,12 @@ using esp_err_t = int;
 #define MALLOC_CAP_INTERNAL 0
 #define MALLOC_CAP_SPIRAM 0
 
+enum
+{
+  MALLOC_CAP_DEFAULT = 0,
+  MALLOC_CAP_DMA = 0
+};
+
 #define esp_ptr_external_ram(p) false
 
 inline size_t heap_caps_get_free_size(int)
@@ -41,9 +58,19 @@ inline bool psramInit()
   return true;
 }
 
+inline bool psramFound()
+{
+  return true;
+}
+
 inline void* ps_malloc(size_t _Size)
 {
   return malloc(_Size);
+}
+
+inline void* ps_calloc(size_t count, size_t size)
+{
+  return calloc(count, size);
 }
 
 inline void* ps_realloc(void* _Memory, size_t _NewSize)
@@ -51,10 +78,21 @@ inline void* ps_realloc(void* _Memory, size_t _NewSize)
   return realloc(_Memory, _NewSize);
 }
 
+inline void* heap_caps_malloc(size_t size, uint32_t caps)
+{
+  (void)caps;
+  return malloc(size);
+}
+
 inline void* heap_caps_realloc(void* ptr, size_t size, uint32_t caps)
 {
   (void)caps;
   return realloc(ptr, size);
+}
+
+inline void* heap_caps_malloc_prefer(size_t size, size_t num, ...)
+{
+  return num ? malloc(size) : nullptr;
 }
 
 //--------------------------------------------------------------------------

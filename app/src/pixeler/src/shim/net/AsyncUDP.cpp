@@ -181,8 +181,10 @@ bool AsyncUDP::listen(IPAddress address, uint16_t port)
   const int fd = ::socket(family, SOCK_DGRAM, 0);
   if (fd < 0)
   {
+    const int error = errno;
+    log_e("UDP: socket для %s:%u: %s", address.toString(true).c_str(), static_cast<unsigned>(port), std::strerror(error));
     std::lock_guard<std::mutex> lock(state->mutex);
-    state->error = socketError(errno);
+    state->error = socketError(error);
     return false;
   }
   int enabled = 1;
@@ -195,6 +197,7 @@ bool AsyncUDP::listen(IPAddress address, uint16_t port)
                              setsockopt(fd, IPPROTO_IPV6, IPV6_RECVPKTINFO, &enabled, sizeof(enabled)) < 0)))
   {
     const int error = errno;
+    log_e("UDP: налаштування сокета %s:%u: %s", address.toString(true).c_str(), static_cast<unsigned>(port), std::strerror(error));
     ::close(fd);
     std::lock_guard<std::mutex> lock(state->mutex);
     state->error = socketError(error);
@@ -205,10 +208,18 @@ bool AsyncUDP::listen(IPAddress address, uint16_t port)
   setsockopt(fd, SOL_SOCKET, SO_RXQ_OVFL, &enabled, sizeof(enabled));
   sockaddr_storage local{};
   socklen_t local_size = 0;
-  if (!pcMakeSocketAddress(address, port, family, local, local_size) ||
-      ::bind(fd, reinterpret_cast<sockaddr*>(&local), local_size) < 0)
+  if (!pcMakeSocketAddress(address, port, family, local, local_size))
+  {
+    log_e("UDP: некоректна адреса %s:%u", address.toString(true).c_str(), static_cast<unsigned>(port));
+    ::close(fd);
+    std::lock_guard<std::mutex> lock(state->mutex);
+    state->error = ERR_ARG;
+    return false;
+  }
+  if (::bind(fd, reinterpret_cast<sockaddr*>(&local), local_size) < 0)
   {
     const int error = errno;
+    log_e("UDP: bind %s:%u: %s", address.toString(true).c_str(), static_cast<unsigned>(port), std::strerror(error));
     ::close(fd);
     std::lock_guard<std::mutex> lock(state->mutex);
     state->error = socketError(error);

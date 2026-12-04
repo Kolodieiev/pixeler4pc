@@ -21,6 +21,9 @@ public:
   virtual int read(uint8_t* buffer, size_t size);
   int peek() override;
   void flush() override;
+  void clear();
+  size_t write_P(const char* data, size_t size) { return write(data, size); }
+  size_t write(Stream& stream);
   void stop() override;
   uint8_t connected() override;
   operator bool() override { return connected(); }
@@ -38,6 +41,8 @@ protected:
   std::recursive_mutex& socketMutex() const;
 
 private:
+  friend class NetworkServer;
+  bool adoptSocket(int fd);
   struct State;
   std::shared_ptr<State> _state;
   uint32_t _connect_timeout{5000};

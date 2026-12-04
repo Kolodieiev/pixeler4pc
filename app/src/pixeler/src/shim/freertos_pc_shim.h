@@ -165,7 +165,8 @@ constexpr TickType_t portMAX_DELAY = UINT32_MAX;
 class SemaphoreImpl
 {
 public:
-  explicit SemaphoreImpl(bool initially_available) : _available(initially_available) {}
+  explicit SemaphoreImpl(bool initially_available, bool recursive = false)
+      : _available(initially_available), _recursive(recursive) {}
 
   BaseType_t take(unsigned long timeout_ms)
   {
@@ -202,10 +203,58 @@ public:
     return pdTRUE;
   }
 
-private:
+  BaseType_t takeRecursive(unsigned long timeout_ms)
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    if (!_recursive)
+      return pdFALSE;
+
+    const std::thread::id current = std::this_thread::get_id();
+    if (_owner == current)
+    {
+      ++_recursion_count;
+      return pdTRUE;
+    }
+
+    if (timeout_ms == portMAX_DELAY)
+      _cv.wait(lock, [this] { return _available; });
+    else if (timeout_ms == 0)
+    {
+      if (!_available)
+        return pdFALSE;
+    }
+    else if (!_cv.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return _available; }))
+      return pdFALSE;
+
+    _available = false;
+    _owner = current;
+    _recursion_count = 1;
+    return pdTRUE;
+  }
+
+  BaseType_t giveRecursive()
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    if (!_recursive || _recursion_count == 0 || _owner != std::this_thread::get_id())
+      return pdFALSE;
+
+    if (--_recursion_count == 0)
+    {
+      _owner = std::thread::id{};
+      _available = true;
+      lock.unlock();
+      _cv.notify_one();
+    }
+    return pdTRUE;
+  }
+
+ private:
   std::mutex _mutex;
   std::condition_variable _cv;
+  std::thread::id _owner{};
+  unsigned int _recursion_count{0};
   bool _available;
+  bool _recursive;
 };
 
 using SemaphoreHandle_t = SemaphoreImpl*;
@@ -213,6 +262,11 @@ using SemaphoreHandle_t = SemaphoreImpl*;
 inline SemaphoreHandle_t xSemaphoreCreateMutex()
 {
   return new SemaphoreImpl(true);
+}
+
+inline SemaphoreHandle_t xSemaphoreCreateRecursiveMutex()
+{
+  return new SemaphoreImpl(true, true);
 }
 
 inline SemaphoreHandle_t xSemaphoreCreateBinary()
@@ -233,6 +287,16 @@ inline BaseType_t xSemaphoreTake(SemaphoreHandle_t handle, unsigned long timeout
 inline BaseType_t xSemaphoreGive(SemaphoreHandle_t handle)
 {
   return handle ? handle->give() : pdFALSE;
+}
+
+inline BaseType_t xSemaphoreTakeRecursive(SemaphoreHandle_t handle, unsigned long timeout_ms)
+{
+  return handle ? handle->takeRecursive(timeout_ms) : pdFALSE;
+}
+
+inline BaseType_t xSemaphoreGiveRecursive(SemaphoreHandle_t handle)
+{
+  return handle ? handle->giveRecursive() : pdFALSE;
 }
 
 inline TickType_t pdMS_TO_TICKS(unsigned long ms)

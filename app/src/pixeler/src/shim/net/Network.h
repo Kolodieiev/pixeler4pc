@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NetworkClient.h"
+#include "NetworkServer.h"
 #include "NetworkUdp.h"
 #include "WiFi.h"
 
