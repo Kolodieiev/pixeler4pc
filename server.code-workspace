@@ -1,0 +1,13 @@
+{
+  "folders": [
+    {
+      "path": "app"
+    }
+  ],
+  "settings": {
+    "cmake.buildDirectory": "${workspaceFolder}/build-server",
+    "cmake.testEnvironment": {
+      "PIXELER_BIND_IP": "127.0.0.2"
+    }
+  }
+}

@@ -1,3 +1,6 @@
 .vscode
 .cache
 build
+build-client-1
+build-client-2
+build-server

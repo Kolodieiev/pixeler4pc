@@ -36,7 +36,17 @@ Full framework documentation is available in the main [**Pixeler repository**](h
 - **🔄 Two-Way Compatibility:** Write and test Pixeler contexts, widgets, and 2D games on Linux, then move the same GUI code directly to your ESP32 firmware.
 - **🖼️ Powered by SFML 3.0.2:** Uses **SFML 3.0.2** for window rendering and input handling.
 - **⌨️ Hardware Input Emulation:** Emulates physical buttons (including **short press** and **long press / hold** gestures) via keyboard, plus optional **touchscreen emulation** via mouse.
+- **🔊 Audio:** Emulates I2S output using SFML Audio; the Pixeler sound player and compatible WAV resources can be used on Linux.
+- **🌐 Networking:** Emulates Wi-Fi state while using Linux sockets for UDP, TCP, HTTP and HTTPS. This is not a complete ESP32 networking implementation.
 - **⚡ Fast Iteration:** Build and debug directly in **VS Code** with instant launch instead of waiting for microcontroller flashing.
+
+### 📚 PC Guides
+
+- [Wi-Fi, HTTP(S) and networking limitations](docs/network.md)
+- [Server and multiple clients on Linux](docs/multiple-instances.md)
+- [Audio and filesystem notes](docs/audio-and-storage.md)
+
+The PC guides are currently in Ukrainian. The [network shim reference](app/src/pixeler/src/shim/net/README.md) provides additional implementation details.
 
 ### 🛠️ Prerequisites & IDE Setup
 
@@ -56,10 +66,10 @@ sudo apt update && sudo apt install -y \
     libfreetype6-dev libx11-dev libxrandr-dev libudev-dev \
     libgl1-mesa-dev libflac-dev libvorbis-dev libopenal-dev \
     libxcursor-dev libxi-dev libxinerama-dev libogg-dev \
-    libmbedtls-dev libssh2-1-dev libfreetype-dev libharfbuzz-dev
+    libmbedtls-dev libssh2-1-dev libfreetype-dev libharfbuzz-dev libssl-dev
 
 # 1. Clone SFML 3.0.2 source code
-git clone -b 3.0.2 [https://github.com/SFML/SFML.git](https://github.com/SFML/SFML.git) sfml-3.0.2
+git clone -b 3.0.2 https://github.com/SFML/SFML.git sfml-3.0.2
 cd sfml-3.0.2
 
 # 2. Configure (install locally into /usr/local)
@@ -116,10 +126,19 @@ set(EN_STATIC_SFML_LIB ON)  # ON if local SFML libraries are built statically, o
 
 ### ✨ Основні можливості
 
-- **🔄 Двостороння сумісність:** Код контекстів, віджетів та ігор однаково працює і на ПК, і на ESP32.
+- **🔄 Двостороння сумісність GUI:** Код контекстів, віджетів та ігор можна переносити між ПК та ESP32; апаратні та мережеві можливості емулятора мають відмінності.
 - **🖼️ Рендер на базі SFML 3.0.2:** Для виводу вікна та обробки подій використовується **SFML 3.0.2**.
 - **⌨️ Емуляція вводу:** Підтримка фізичних кнопок із клавіатури (включно з **коротким натисканням** та **довгим утриманням**), а також емуляція **сенсорного екрана** мишею.
+- **🔊 Звук:** Вивід I2S емулюється через SFML Audio; на Linux можна використовувати звуковий програвач Pixeler і сумісні WAV-ресурси.
+- **🌐 Мережа:** Стан Wi-Fi імітується, а UDP, TCP, HTTP та HTTPS використовують сокети Linux. Це не повна реалізація мережевого API ESP32.
 - **⚡ Швидка розробка у VS Code:** Миттєва збірка та відлагодження інтерфейсу без очікування прошивки мікроконтролера.
+
+### 📚 Інструкції для ПК
+
+- [Wi-Fi, HTTP(S) та мережеві обмеження](docs/network.md)
+- [Сервер і кілька клієнтів на Linux](docs/multiple-instances.md)
+- [Звук і файлове сховище](docs/audio-and-storage.md)
+- [Деталі мережевого shim](app/src/pixeler/src/shim/net/README.md)
 
 ### 🛠️ Вимоги та середовище розробки
 
@@ -139,10 +158,10 @@ sudo apt update && sudo apt install -y \
     libfreetype6-dev libx11-dev libxrandr-dev libudev-dev \
     libgl1-mesa-dev libflac-dev libvorbis-dev libopenal-dev \
     libxcursor-dev libxi-dev libxinerama-dev libogg-dev \
-    libmbedtls-dev libssh2-1-dev libfreetype-dev libharfbuzz-dev
+    libmbedtls-dev libssh2-1-dev libfreetype-dev libharfbuzz-dev libssl-dev
 
 # 1. Завантаження вихідного коду
-git clone -b 3.0.2 [https://github.com/SFML/SFML.git](https://github.com/SFML/SFML.git) sfml-3.0.2
+git clone -b 3.0.2 https://github.com/SFML/SFML.git sfml-3.0.2
 cd sfml-3.0.2
 
 # 2. Конфігурація (встановлюємо локально в /usr/local)
