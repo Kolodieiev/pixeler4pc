@@ -12,17 +12,21 @@
 #include "context/games/GameListContext.h"
 #include "context/home/HomeContext.h"
 #include "context/menu/MenuContext.h"
+#include "context/mp3/Mp3Context.h"
 #include "context/wifi/WiFiContext.h"
 #include "widget/layout/EmptyLayout.h"
 #include "widget/menu/item/MenuItem.h"
 
 #define ICO_WH 35
 
-const char STR_READER_ITEM[] = "Читалка";
-const char STR_FILES_ITEM[] = "Файли";
-const char STR_GAME_ITEM[] = "Ігри";
-const char STR_WIFI_ITEM[] = "Підключення";
-const char STR_FIRMWARE_ITEM[] = "Прошивка";
+static const char STR_MUSIC_ITEM[] = "Музика";
+static const char STR_READER_ITEM[] = "Читалка";
+static const char STR_W_TALKIE_ITEM[] = "Рація";
+static const char STR_FILES_ITEM[] = "Файли";
+static const char STR_GAME_ITEM[] = "Ігри";
+static const char STR_WIFI_ITEM[] = "Підключення";
+static const char STR_FIRMWARE_ITEM[] = "Прошивка";
+static const char STR_MAP_ITEM[] = "Мапа";
 
 uint8_t MenuContext::_last_sel_item_pos;
 
@@ -63,6 +67,20 @@ MenuContext::MenuContext()
 
   Label* files_lbl = WidgetCreator::getItemLabel(STR_FILES_ITEM, font_10x20);
   files_item->setLabel(files_lbl);
+
+  // Музика
+  MenuItem* mp3_item = WidgetCreator::getMenuItem(ID_ITEM_MP3);
+  _menu->addItem(mp3_item);
+
+  Image* mp3_img = new Image(1);
+  mp3_item->setImage(mp3_img);
+  mp3_img->setTransparent(true);
+  mp3_img->setWidth(ICO_WH);
+  mp3_img->setHeight(ICO_WH);
+  mp3_img->setSrc(HEADPHONES_IMG);
+
+  Label* mp3_lbl = WidgetCreator::getItemLabel(STR_MUSIC_ITEM, font_10x20);
+  mp3_item->setLabel(mp3_lbl);
 
   // Ігри
   MenuItem* game_item = WidgetCreator::getMenuItem(ID_ITEM_GAMES);
@@ -219,6 +237,9 @@ void MenuContext::ok()
   {
     case ID_ITEM_FILES:
       context = new FilesContext();
+      break;
+    case ID_ITEM_MP3:
+      context = new Mp3Context();
       break;
     case ID_ITEM_GAMES:
       context = new GameListContext();

@@ -9,13 +9,14 @@
 #include "widget/layout/EmptyLayout.h"
 #include "widget/menu/item/MenuItem.h"
 
-const char STR_SOKOBAN_ITEM[] = "Комірник";
-const char STR_CHESS_ITEM[] = "Шахи";
+static const char STR_SOKOBAN_ITEM[] = "Комірник";
+static const char STR_CHESS_ITEM[] = "Шахи";
 
 GameListContext::GameListContext()
 {
-  //------ Налаштування зовнішнього вигляду віджетів
+  setCpuFrequency(FREQ_MIN);
 
+  //------ Налаштування зовнішнього вигляду віджетів
   //
   EmptyLayout* layout = WidgetCreator::getEmptyLayout();
   setLayout(layout);

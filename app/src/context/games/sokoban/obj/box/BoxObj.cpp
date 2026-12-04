@@ -71,7 +71,7 @@ namespace sokoban
     // Якщо всі перевірки пройдено переміщуємо цей об'єкт ящика на нову плитку
     _x_global = x;
     _y_global = y;
- 
+
     return true;
   }
 }  // namespace sokoban

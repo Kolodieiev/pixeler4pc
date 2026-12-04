@@ -1,8 +1,8 @@
 #include "SokobanContext.h"
 //
 #include "../../WidgetCreator.h"
-#include "../GameListContext.h"
 #include "./SceneID.h"
+#include "context/games/GameListContext.h"
 #include "scene/SokobanScene.h"
 
 #define MENU_ITEMS_NUM 10u
@@ -14,6 +14,8 @@ namespace sokoban
 {
   SokobanContext::SokobanContext()
   {
+    setCpuFrequency(FREQ_MAX);
+
     EmptyLayout* layout = WidgetCreator::getEmptyLayout();
     setLayout(layout);
     showLvlMenu();

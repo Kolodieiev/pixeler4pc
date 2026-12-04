@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lib/server/FileServer.h"
 #include "manager/FileManager.h"
 //
 #include "lib/lua/context/LuaContext.h"
@@ -53,6 +54,9 @@ private:
     ID_ITEM_EXECUTE,
     ID_ITEM_SET_WALLPP,
     ID_ITEM_RENAME,
+    ID_ITEM_IMPORT,
+    ID_ITEM_BACK_IMPORT,
+    ID_ITEM_EXPORT,
   };
 
   enum Mode : uint8_t
@@ -68,6 +72,7 @@ private:
     MODE_RENAME_DIALOG,
     MODE_SD_UNCONN,
     MODE_CANCELING,
+    MODE_FILE_SERVER
   };
   //
   String makePathFromBreadcrumbs() const;
@@ -77,6 +82,7 @@ private:
   void showRemovingTmpl();
   void showCancelingTmpl();
   void showSDErrTmpl();
+  void showServerTmpl();
   //
   void showContextMenu();
   void hideContextMenu();
@@ -100,11 +106,13 @@ private:
   void openPrevlevel();
   //
   void indexCurDir();
-  void fillFilesTmpl();
+  void fillFilesTmpl(uint16_t file_pos = 0);
   void saveDialogResult();
 
   void makeMenuFilesItems(std::vector<MenuItem*>& items, uint16_t file_pos, uint8_t size);
   //
+  void startFileServer(FileServer::ServerMode mode, bool in_back = false);
+  void stopFileServer();
 
   void finishTaskState(bool result);
   static void taskDoneHandler(bool result, void* arg);
@@ -122,22 +130,27 @@ private:
   //
   void createNotificationObj();
   //
+  void runServerInBg();
   void executeScript();
   void saveWallppSettings();
 
 private:
+  FileServer _server;
+
   String _path_from;
   String _name_from;
   String _copy_to_path;
   String _old_name;
   std::vector<FileInfo> _files;
   std::vector<String> _breadcrumbs;
+  std::vector<uint16_t> _dir_positions;
 
   LuaContext* _lua_context{nullptr};
   Notification* _notification{nullptr};
   Image* _lua_img{nullptr};
   Label* _msg_lbl{nullptr};
   Image* _qr_img{nullptr};
+  uint16_t* _qr_img_buff{nullptr};
   FixedMenu* _context_menu{nullptr};
   ScrollBar* _scrollbar{nullptr};
   ProgressBar* _task_progress_bar{nullptr};
@@ -149,6 +162,8 @@ private:
   Label* _file_pos_lbl{nullptr};
 
   unsigned long _upd_msg_time{0};
+  uint16_t _qr_width{0};
+  uint16_t _remove_pos{0};
 
   Mode _mode{MODE_NAVIGATION};
   uint8_t _upd_counter{0};
@@ -156,4 +171,5 @@ private:
   bool _has_moving_file{false};
   bool _has_copying_file{false};
   bool _dialog_success_res{false};
+  bool _removal_pending{false};
 };

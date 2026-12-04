@@ -1,5 +1,6 @@
 #include "FilesContext.h"
 
+#include "lib/qr/QR_Gen.h"
 #include "manager/SettingsManager.h"
 #include "manager/res/BmpLoader.h"
 //
@@ -108,6 +109,38 @@ void FilesContext::showSDErrTmpl()
 
   _mode = MODE_SD_UNCONN;
 
+  setLayout(layout);
+}
+
+void FilesContext::showServerTmpl()
+{
+  EmptyLayout* layout = WidgetCreator::getEmptyLayout();
+
+  String header_str;
+
+  if (_server.getServerMode() == FileServer::SERVER_MODE_SEND)
+    header_str = STR_SHARE;
+  else
+    header_str = STR_GET;
+
+  header_str += ": ";
+  header_str += _server.getAddress().c_str();
+
+  _msg_lbl = WidgetCreator::getStatusMsgLable(ID_MSG_LBL, header_str.c_str());
+  layout->addWidget(_msg_lbl);
+  _msg_lbl->setHeight(_msg_lbl->getCharHgt() + 4);
+
+  if (_qr_img_buff)
+  {
+    _qr_img = new Image(ID_QR_IMG);
+    layout->addWidget(_qr_img);
+    _qr_img->setWidth(_qr_width);
+    _qr_img->setHeight(_qr_width);
+    _qr_img->setSrc(_qr_img_buff);
+    _qr_img->setPos((UI_WIDTH - _qr_width) / 2, (UI_HEIGHT - _qr_width) / 2);
+  }
+
+  _mode = MODE_FILE_SERVER;
   setLayout(layout);
 }
 
@@ -319,6 +352,43 @@ void FilesContext::showContextMenu()
     delete_lbl->setHPadding(1);
   }
 
+  // імпорт
+  MenuItem* import_item = WidgetCreator::getMenuItem(ID_ITEM_IMPORT);
+  _context_menu->addItem(import_item);
+
+  Label* import_lbl = WidgetCreator::getItemLabel(STR_GET, font_unifont);
+  import_item->setLabel(import_lbl);
+  import_lbl->setHPadding(1);
+
+  // експорт
+  MenuItem* export_item = WidgetCreator::getMenuItem(ID_ITEM_EXPORT);
+  _context_menu->addItem(export_item);
+
+  Label* export_lbl = WidgetCreator::getItemLabel(STR_SHARE, font_unifont);
+  export_item->setLabel(export_lbl);
+  export_lbl->setHPadding(1);
+
+  // Фоновий сервер
+  ToggleItem* import_back_item = new ToggleItem(ID_ITEM_BACK_IMPORT);
+  _context_menu->addItem(import_back_item);
+  import_back_item->setFocusBorderColor(COLOR_LIME);
+  import_back_item->setFocusBackColor(COLOR_FOCUS_BACK);
+  import_back_item->setBackColor(COLOR_MENU_ITEM);
+  import_back_item->setChangingBorder(true);
+  import_back_item->setChangingBack(true);
+
+  Label* import_back_lbl = WidgetCreator::getItemLabel(STR_BACK_IMPORT, font_unifont);
+  import_back_item->setLabel(import_back_lbl);
+  import_back_lbl->setHPadding(1);
+  import_back_lbl->setFullAutoscroll(false);
+
+  ToggleSwitch* import_back_toggle = new ToggleSwitch(1);
+  import_back_item->setToggle(import_back_toggle);
+  import_back_toggle->setWidth(30);
+  import_back_toggle->setHeight(_context_menu->getItemHeight() - 4);
+  import_back_toggle->setCornerRadius(4);
+  import_back_toggle->setOn(_server.isWorking());
+
   // оновити
   MenuItem* upd_item = WidgetCreator::getMenuItem(ID_ITEM_UPDATE);
   _context_menu->addItem(upd_item);
@@ -492,7 +562,11 @@ void FilesContext::removeFile()
   if (!_fs.startRemoving(filename.c_str()))
     showResultToast(false);
   else
+  {
+    _remove_pos = _files_list->getCurrItemID() - 1;
+    _removal_pending = true;
     showRemovingTmpl();
+  }
 }
 
 //-------------------------------------------------------------------------------------------
@@ -611,8 +685,14 @@ void FilesContext::ok()
       showDialog(MODE_NEW_DIR_DIALOG);
     else if (id == ID_ITEM_RENAME)
       showDialog(MODE_RENAME_DIALOG);
+    else if (id == ID_ITEM_IMPORT)
+      startFileServer(FileServer::SERVER_MODE_RECEIVE);
+    else if (id == ID_ITEM_EXPORT)
+      startFileServer(FileServer::SERVER_MODE_SEND);
     else if (id == ID_ITEM_EXECUTE)
       executeScript();
+    else if (id == ID_ITEM_BACK_IMPORT)
+      runServerInBg();
     else if (id == ID_ITEM_SET_WALLPP)
       saveWallppSettings();
   }
@@ -641,6 +721,8 @@ void FilesContext::back()
     openPrevlevel();
   else if (_mode == MODE_NEW_DIR_DIALOG || _mode == MODE_RENAME_DIALOG)
     _dialog_txt->removeLastChar();
+  else if (_mode == MODE_FILE_SERVER)
+    stopFileServer();
 }
 
 void FilesContext::up()
@@ -723,6 +805,7 @@ void FilesContext::openNextLevel()
   if (!_fs.dirExistSilently(next_dir_path.c_str()))
     return;
 
+  _dir_positions.push_back(_files_list->getCurrItemID() - 1);
   _breadcrumbs.push_back(next_dir);
   indexCurDir();
   fillFilesTmpl();
@@ -732,9 +815,20 @@ void FilesContext::openPrevlevel()
 {
   if (_breadcrumbs.size() > 0)
   {
+    const String previous_dir = _breadcrumbs.back().substring(1);
+    uint16_t file_pos = _dir_positions.back();
+    _dir_positions.pop_back();
     _breadcrumbs.pop_back();
     indexCurDir();
-    fillFilesTmpl();
+    for (size_t i = 0; i < _files.size(); ++i)
+    {
+      if (_files[i].isDir() && previous_dir == _files[i].getName())
+      {
+        file_pos = i;
+        break;
+      }
+    }
+    fillFilesTmpl(file_pos);
   }
   else
   {
@@ -748,30 +842,94 @@ void FilesContext::indexCurDir()
   _files = _fs.indexAll(dir_path.c_str());
 }
 
-void FilesContext::fillFilesTmpl()
+void FilesContext::fillFilesTmpl(uint16_t file_pos)
 {
   _files_list->delWidgets();
 
   std::vector<MenuItem*> items;
 
-  makeMenuFilesItems(items, 0, _files_list->getItemsPerPage());
+  if (_files.empty())
+    file_pos = 0;
+  else if (file_pos >= _files.size())
+    file_pos = _files.size() - 1;
+
+  const uint16_t page_size = _files_list->getItemsPerPage();
+  const uint16_t page_start = page_size ? (file_pos / page_size) * page_size : 0;
+  makeMenuFilesItems(items, page_start, page_size);
 
   for (size_t i = 0; i < items.size(); ++i)
     _files_list->addItem(items[i]);
 
-  _scrollbar->setValue(0);
+  for (uint16_t i = page_start; i < file_pos; ++i)
+    _files_list->focusDown();
+
   _scrollbar->setMax(_files.size());
+  _scrollbar->setValue(file_pos);
 
   updateFileInfo();
+}
+
+void FilesContext::startFileServer(FileServer::ServerMode mode, bool in_back)
+{
+  String ssid = SettingsManager::get(STR_PREF_FS_AP_SSID);
+  String pwd = SettingsManager::get(STR_PREF_FS_AP_PWD);
+
+  if (ssid.isEmpty())
+    ssid = STR_DEF_SSID;
+  if (pwd.isEmpty())
+    pwd = STR_DEF_PWD;
+
+  _server.setSSID(ssid.c_str());
+  _server.setPWD(pwd.c_str());
+  //
+  String cur_path = makePathFromBreadcrumbs();
+  if (_server.begin(cur_path.c_str(), mode))
+  {
+    if (!in_back)
+    {
+      _server.setReplaceFile(false);
+      QR_Gen gen;
+      String addr = _server.getAddress();
+      _qr_img_buff = gen.generateQR(addr.c_str(), 3);
+      _qr_width = gen.getImageWidth();
+
+      showServerTmpl();
+    }
+    else
+    {
+      _server.setReplaceFile(true);
+      showToast(STR_SUCCESS);
+    }
+  }
+}
+
+void FilesContext::stopFileServer()
+{
+  _server.stop();
+
+  showFilesTmpl();
+  indexCurDir();
+  fillFilesTmpl();
+
+  free(_qr_img_buff);
 }
 
 void FilesContext::finishTaskState(bool result)
 {
   showResultToast(result);
 
+  uint16_t file_pos = 0;
+  if (_removal_pending)
+  {
+    file_pos = _remove_pos;
+    if (result && file_pos > 0)
+      --file_pos;
+    _removal_pending = false;
+  }
+
   indexCurDir();
   showFilesTmpl();
-  fillFilesTmpl();
+  fillFilesTmpl(file_pos);
 }
 
 void FilesContext::taskDoneHandler(bool result, void* arg)
@@ -905,6 +1063,16 @@ void FilesContext::createNotificationObj()
 
   _notification->setTitleText(STR_NOTIFICATION);
   _notification->setRightText(STR_OK);
+}
+
+void FilesContext::runServerInBg()
+{
+  hideContextMenu();
+
+  if (_server.isWorking())
+    _server.stop();
+  else
+    startFileServer(FileServer::SERVER_MODE_RECEIVE, true);
 }
 
 void FilesContext::executeScript()
