@@ -5,12 +5,14 @@
 #include "./res/chip.h"
 #include "./res/headphones.h"
 #include "./res/joystick.h"
+#include "./res/map.h"
 #include "./res/sd.h"
 #include "./res/settings.h"
 #include "./res/wifi_ico.h"
 #include "context/files/FilesContext.h"
 #include "context/games/GameListContext.h"
 #include "context/home/HomeContext.h"
+#include "context/map/MapContext.h"
 #include "context/menu/MenuContext.h"
 #include "context/mp3/Mp3Context.h"
 #include "context/wifi/WiFiContext.h"
@@ -82,6 +84,17 @@ MenuContext::MenuContext()
   Label* mp3_lbl = WidgetCreator::getItemLabel(STR_MUSIC_ITEM, font_10x20);
   mp3_item->setLabel(mp3_lbl);
 
+  // Мапа
+  MenuItem* map_item = WidgetCreator::getMenuItem(ID_ITEM_MAP);
+  _menu->addItem(map_item);
+
+  Image* map_img = files_img->clone(1);
+  map_item->setImage(map_img);
+  map_img->setSrc(MAP_IMG);
+
+  Label* map_lbl = WidgetCreator::getItemLabel(STR_MAP_ITEM, font_10x20);
+  map_item->setLabel(map_lbl);
+
   // Ігри
   MenuItem* game_item = WidgetCreator::getMenuItem(ID_ITEM_GAMES);
   _menu->addItem(game_item);
@@ -138,19 +151,6 @@ MenuContext::MenuContext()
   Label* pref_lbl = WidgetCreator::getItemLabel(STR_PREFERENCES, font_10x20);
   pref_item->setLabel(pref_lbl);
 
-  // Прошивка
-  MenuItem* firm_item = WidgetCreator::getMenuItem(ID_ITEM_FIRMWARE);
-  _menu->addItem(firm_item);
-
-  Image* firm_img = new Image(1);
-  firm_item->setImage(firm_img);
-  firm_img->setTransparent(true);
-  firm_img->setWidth(ICO_WH);
-  firm_img->setHeight(ICO_WH);
-  firm_img->setSrc(CHIP_IMG);
-
-  Label* firm_lbl = WidgetCreator::getItemLabel(STR_FIRMWARE_ITEM, font_10x20);
-  firm_item->setLabel(firm_lbl);
   //
   _scrollbar->setMax(_menu->getSize());
 
@@ -240,6 +240,9 @@ void MenuContext::ok()
       break;
     case ID_ITEM_MP3:
       context = new Mp3Context();
+      break;
+    case ID_ITEM_MAP:
+      context = new MapContext();
       break;
     case ID_ITEM_GAMES:
       context = new GameListContext();

@@ -35,6 +35,7 @@ namespace pixeler
       TYPE_TEXTAREA,
       TYPE_TOGGLE_SWITCH,
       TYPE_CHART,
+      TYPE_MAP,
     };
 
     enum Alignment : uint8_t
@@ -105,6 +106,14 @@ namespace pixeler
      *
      */
     void drawForced();
+
+    /**
+     * @brief Перевіряє, чи віджет потребує перемальовування.
+     *
+     * @return true Якщо віджет змінено.
+     * @return false Якщо віджет не змінено.
+     */
+    bool isChanged() const;
 
     /**
      * @brief Встановлює позицію віджета відносно лівого верхнього кута свого батьківського контейнера.

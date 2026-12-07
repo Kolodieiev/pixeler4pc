@@ -82,9 +82,50 @@ public:
     _cv.notify_all();
   }
 
+  /**
+   * @brief Збільшує лічильник сповіщень задачі.
+   */
+  void notify()
+  {
+    {
+      std::lock_guard<std::mutex> lock(_mutex);
+      ++_notifications;
+    }
+    _cv.notify_all();
+  }
+
+  /**
+   * @brief Очікує сповіщення та змінює його лічильник.
+   *
+   * @param clear_on_exit Очищати лічильник замість зменшення на одиницю.
+   * @param ticks_to_wait Максимальний час очікування в тіках.
+   * @return Значення лічильника до зміни або нуль після тайм-ауту.
+   */
+  uint32_t takeNotification(BaseType_t clear_on_exit, TickType_t ticks_to_wait)
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    if (ticks_to_wait == UINT32_MAX)
+      _cv.wait(lock, [this] { return _notifications != 0; });
+    else if (ticks_to_wait == 0)
+    {
+      if (_notifications == 0)
+        return 0;
+    }
+    else if (!_cv.wait_for(lock, std::chrono::milliseconds(ticks_to_wait), [this] { return _notifications != 0; }))
+      return 0;
+
+    const uint32_t result = _notifications;
+    if (clear_on_exit)
+      _notifications = 0;
+    else
+      --_notifications;
+    return result;
+  }
+
 private:
   std::mutex _mutex;
   std::condition_variable _cv;
+  uint32_t _notifications{0};
   bool _delete_requested{false};
   bool _finished{false};
 };
@@ -117,6 +158,12 @@ private:
 
 using TaskHandle_t = TaskHandleImpl;
 
+inline std::shared_ptr<TaskControl>& currentTaskControl()
+{
+  thread_local std::shared_ptr<TaskControl> control;
+  return control;
+}
+
 inline BaseType_t xTaskCreatePinnedToCore(
     TaskFunction_t pvTaskCode,
     const char* pcName,
@@ -134,6 +181,7 @@ inline BaseType_t xTaskCreatePinnedToCore(
     std::thread t([pvTaskCode, pvParameters, control, ready_future = std::move(ready_future)]() mutable
                   {
       ready_future.wait();
+      currentTaskControl() = control;
       try
       {
         pvTaskCode(pvParameters);
@@ -146,7 +194,8 @@ inline BaseType_t xTaskCreatePinnedToCore(
       {
         control->waitForDeletion();
       }
-      control->finish(); });
+      control->finish();
+      currentTaskControl().reset(); });
     if (pxCreatedTask)
       *pxCreatedTask = TaskHandle_t(t.get_id(), control);
     ready.set_value();
@@ -306,7 +355,22 @@ inline TickType_t pdMS_TO_TICKS(unsigned long ms)
 
 inline TaskHandle_t xTaskGetCurrentTaskHandle()
 {
-  return TaskHandle_t(std::this_thread::get_id());
+  return TaskHandle_t(std::this_thread::get_id(), currentTaskControl());
+}
+
+inline BaseType_t xTaskNotifyGive(TaskHandle_t task)
+{
+  if (!task.control())
+    return pdFAIL;
+
+  task.control()->notify();
+  return pdPASS;
+}
+
+inline uint32_t ulTaskNotifyTake(BaseType_t clear_on_exit, TickType_t ticks_to_wait)
+{
+  const auto& control = currentTaskControl();
+  return control ? control->takeNotification(clear_on_exit, ticks_to_wait) : 0;
 }
 
 inline void vTaskDelete(TaskHandle_t task_to_delete)
@@ -368,11 +432,11 @@ public:
     _queue.push(std::move(buf));
 
     lock.unlock();
-    _not_empty.notify_one();
+    _not_empty.notify_all();
     return true;
   }
 
-  bool receive(void* out_item, TickType_t ticks_to_wait)
+  bool receive(void* out_item, TickType_t ticks_to_wait, bool peek = false)
   {
     std::unique_lock<std::mutex> lock(_mutex);
 
@@ -396,10 +460,32 @@ public:
     }
 
     std::memcpy(out_item, _queue.front().data(), _item_size);
-    _queue.pop();
+    if (peek)
+      return true;
 
+    _queue.pop();
     lock.unlock();
     _not_full.notify_one();
+    return true;
+  }
+
+  /**
+   * @brief Записує або замінює елемент черги довжиною один.
+   *
+   * @param item Дані елемента.
+   * @return true Якщо елемент записано; false якщо довжина черги не дорівнює одному.
+   */
+  bool overwrite(const void* item)
+  {
+    std::unique_lock<std::mutex> lock(_mutex);
+    if (_depth != 1)
+      return false;
+
+    if (_queue.empty())
+      _queue.push(std::vector<uint8_t>(_item_size));
+    std::memcpy(_queue.front().data(), item, _item_size);
+    lock.unlock();
+    _not_empty.notify_all();
     return true;
   }
 
@@ -433,6 +519,16 @@ inline int xQueueSend(QueueHandle_t q, const void* item, TickType_t ticks_to_wai
 inline int xQueueReceive(QueueHandle_t q, void* out_item, TickType_t ticks_to_wait)
 {
   return q->receive(out_item, ticks_to_wait) ? pdTRUE : pdFALSE;
+}
+
+inline BaseType_t xQueuePeek(QueueHandle_t q, void* out_item, TickType_t ticks_to_wait)
+{
+  return q->receive(out_item, ticks_to_wait, true) ? pdTRUE : pdFALSE;
+}
+
+inline BaseType_t xQueueOverwrite(QueueHandle_t q, const void* item)
+{
+  return q->overwrite(item) ? pdPASS : pdFAIL;
 }
 
 inline UBaseType_t uxQueueSpacesAvailable(QueueHandle_t q)
