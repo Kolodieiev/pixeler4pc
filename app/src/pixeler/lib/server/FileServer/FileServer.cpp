@@ -6,7 +6,7 @@
 #include "./fs_html.cpp"
 #include "manager/WiFiManager.h"
 
-static constexpr uint16_t SERVER_PORT{8080u};
+static constexpr uint16_t SERVER_PORT{80u};
 static constexpr size_t ITEMS_PER_PAGE{30u};
 static constexpr uint32_t SERVER_TASK_STACK{(1024u / 2u) * 20u};
 static constexpr uint32_t WATCHER_TASK_STACK{(1024u / 2u) * 5u};
@@ -513,7 +513,7 @@ namespace pixeler
 
   void FileServer::startWebServer()
   {
-    _server = new FServer(SERVER_PORT);
+    _server = new HttpServer(SERVER_PORT);
 
     if (_server_mode == SERVER_MODE_RECEIVE)
     {
