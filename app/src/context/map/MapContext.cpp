@@ -21,8 +21,6 @@ static constexpr size_t MAX_POINT_FILE_SIZE = 64;
 static constexpr uint32_t MAP_WORLD_SIZE = 1u << 25;
 static constexpr uint8_t DAYS_IN_MONTH[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 static constexpr uint8_t UTC_OFFSET_HOURS = 2;
-static constexpr float INITIAL_LATITUDE = 50.25465f;
-static constexpr float INITIAL_LONGITUDE = 28.65867f;
 static constexpr unsigned long GPS_FIX_MAX_AGE = 5000UL;
 static constexpr unsigned long GPS_ACTIVITY_MAX_AGE = 5000UL;
 static constexpr unsigned long GPS_SATELLITES_MAX_AGE = 5000UL;
@@ -48,11 +46,6 @@ MapContext::MapContext()
 {
   setCpuFrequency(FREQ_MAX);
 
-  if (!_controller.setPosition(INITIAL_LATITUDE, INITIAL_LONGITUDE))
-  {
-    showMessage("Некоректна початкова позиція");
-    return;
-  }
   if (!_fs.isMounted())
   {
     showMessage("Карта пам'яті недоступна");
@@ -467,6 +460,22 @@ bool MapContext::openMap(const char* name)
     showToast("Не вдалося відкрити мапу");
     return false;
   }
+  
+  const uint8_t view_zoom = !_initial_zoom_set ? (_generator.getMinZoom() > INITIAL_ZOOM ? _generator.getMinZoom() : INITIAL_ZOOM) : _controller.getZoom();
+  const uint8_t tile_zoom = view_zoom > _generator.getMaxZoom() ? _generator.getMaxZoom() : view_zoom;
+  float latitude = 0.0f, longitude = 0.0f;
+  const MapGenerator::Result position_result = _generator.getFirstTilePosition(tile_zoom, latitude, longitude);
+
+  if (position_result != MapGenerator::Result::OK || !_controller.setPosition(latitude, longitude))
+  {
+    _controller.clearPosition();
+    log_e("Не вдалося визначити початкову позицію мапи: %u", static_cast<unsigned int>(position_result));
+  }
+  else
+  {
+    _controller.followPosition();
+  }
+
   _map_path = path;
   if (!_initial_zoom_set)
   {

@@ -60,6 +60,11 @@ namespace pixeler
     bool setPosition(float latitude, float longitude);
 
     /**
+     * @brief Скидає позицію та вмикає режим стеження за наступною позицією.
+     */
+    void clearPosition();
+
+    /**
      * @brief Встановлює масштаб відображення від мінімального zoom архіву до Z17.
      *
      * @param zoom Рівень масштабу.
