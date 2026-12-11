@@ -22,30 +22,12 @@ namespace pixeler
     void __extUpdate(bool is_holded);
     void reset();
 
-    uint8_t getID() const
-    {
-      return _BTN_ID;
-    }
+    uint8_t getID() const;
+    bool isHolded() const;
+    bool isPressed() const;
+    bool isReleased() const;
 
-    bool isHolded() const
-    {
-      return _is_holded;
-    }
-
-    bool isPressed() const
-    {
-      return _is_pressed;
-    }
-
-    bool isReleased() const
-    {
-      return _is_released;
-    }
-
-    bool operator<(const Button& other) const
-    {
-      return _BTN_ID < other.getID();
-    }
+    bool operator<(const Button& other) const;
 
     void enable();
     void disable();

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lib/audio/mp3/Audio.h"
+#include "lib/audio/mp3/AudioWorker.h"
+#include "lib/audio/mp3/SpectrumVisualizer.h"
 #include "context/IContext.h"
 #include "manager/SettingsManager.h"
 #include "manager/file/FileExplorer.h"
@@ -8,12 +9,9 @@
 #include "widget/menu/DynamicMenu.h"
 #include "widget/menu/FixedMenu.h"
 #include "widget/menu/item/SpinItem.h"
+#include "widget/menu/item/ToggleItem.h"
 #include "widget/progress/ProgressBar.h"
 #include "widget/scrollbar/ScrollBar.h"
-
-#define LED_DATA_PIN 40
-#define LED_EN_PIN 41
-#define LED_COUNT 3
 
 using namespace pixeler;
 
@@ -42,6 +40,7 @@ private:
     MODE_PLST_MENU,
     MODE_SETTINGS,
     MODE_EQUALIZER,
+    MODE_VISUALIZER,
     MODE_SD_UNCONN
   };
 
@@ -49,13 +48,19 @@ private:
   {
     ID_SETTINGS_ITEM = 65535,
     ID_SETTINGS_MONO = 1,
-    ID_SETTINGS_VU,
-    ID_SETTINGS_AMP,
     ID_SETTINGS_EQ_ENABLED,
     ID_SETTINGS_EQ,
+    ID_SETTINGS_VISUALIZER,
     ID_EQ_LOW,
     ID_EQ_MID,
-    ID_EQ_HIGH
+    ID_EQ_HIGH,
+    ID_VISUALIZER_ENABLED,
+    ID_VISUALIZER_SENSITIVITY,
+    ID_VISUALIZER_RELEASE,
+    ID_VISUALIZER_SHARPNESS,
+    ID_VISUALIZER_HIGH,
+    ID_VISUALIZER_LOW,
+    ID_VISUALIZER_MID
   };
 
   enum MenuItemID : uint8_t
@@ -89,6 +94,14 @@ private:
   void showEqualizerTmpl();
   void saveEqualizer();
   void applyEqualizerPreview();
+  void showVisualizerSettings();
+  void saveVisualizerSettings();
+  /**
+   * @brief Встановлює частоту процесора відповідно до аудіо та візуалізатора.
+   *
+   * @param radio_mode Чи працює онлайн-радіо.
+   */
+  void updateCpuFrequency(bool radio_mode);
   //
   void showPlaylistsTmpl();
   void fillPlaylists();
@@ -121,9 +134,22 @@ private:
   void right();
   void rightPressed();
 
+  /**
+   * @brief Обробляє коротке натискання та утримання кнопок перемотування.
+   *
+   * @return true Якщо виконано дію плеєра; false якщо дії не було.
+   */
+  bool handleSeekInput();
+
+  /**
+   * @brief Перемотує трек зі збільшенням кроку під час утримання кнопки.
+   *
+   * @param direction Напрямок перемотування: -1 назад або 1 вперед.
+   */
+  void seek(int8_t direction);
+
   void ok();
   void okPressed();
-  void changeBackLight();
 
   void back();
   void backPressed();
@@ -147,7 +173,9 @@ private:
   static void onPrevItemsLoad(std::vector<MenuItem*>& items, uint8_t size, uint16_t cur_id, void* arg);
 
 private:
-  Audio _audio;
+  AudioWorker _audio;
+  SpectrumVisualizer _visualizer{&_display, 10, UI_HEIGHT - 95, UI_WIDTH - 20, 55};
+  uint32_t _spectrum_update_time{0};
 
   String _playlist_name;
   String _track_name;
@@ -170,8 +198,11 @@ private:
   FixedMenu* _playlists_list;
   FixedMenu* _settings_menu;
   SpinItem* _eq_items[3]{};
+  SpinItem* _visualizer_items[6]{};
+  ToggleItem* _visualizer_toggle{nullptr};
   //
   unsigned long _upd_msg_time{0};
+  unsigned long _seek_time{0};
   uint32_t _track_time{0};
   uint32_t _resume_time{0};
   uint16_t _track_pos{0};
@@ -179,19 +210,26 @@ private:
   Mode _mode{MODE_PLST_SEL};
 
   uint8_t _try_next_counter{0};
-  uint8_t _brightness;
+  uint8_t _seek_count{0};
+  int8_t _seek_direction{0};
   uint8_t _upd_counter{0};
   uint8_t _volume{5};
 
   int8_t _eq_gains[3]{};
+  uint8_t _visualizer_sensitivity{3};
+  uint8_t _visualizer_release{180};
+  uint8_t _visualizer_sharpness{190};
+  uint8_t _visualizer_high{3};
+  uint8_t _visualizer_low{1};
+  uint8_t _visualizer_mid{1};
 
   bool _is_new_track{true};
+  bool _seek_long{false};
   bool _is_playing{false};
-  bool _is_locked{false};
-  bool _is_audio_amp_en{false};
   bool _is_radio_mode{false};
-  bool _is_woken_up{false};
   bool _player_state_loaded{false};
   bool _settings_from_playing{false};
   bool _eq_editing{false};
+  bool _visualizer_enabled{true};
+  bool _visualizer_editing{false};
 };

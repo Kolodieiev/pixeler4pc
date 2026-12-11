@@ -9,6 +9,31 @@ namespace pixeler
     enable();
   }
 
+  uint8_t Button::getID() const
+  {
+    return _BTN_ID;
+  }
+
+  bool Button::isHolded() const
+  {
+    return _is_holded;
+  }
+
+  bool Button::isPressed() const
+  {
+    return _is_pressed;
+  }
+
+  bool Button::isReleased() const
+  {
+    return _is_released;
+  }
+
+  bool Button::operator<(const Button& other) const
+  {
+    return _BTN_ID < other.getID();
+  }
+
   void Button::lock(unsigned long lock_duration)
   {
     _is_locked = true;
