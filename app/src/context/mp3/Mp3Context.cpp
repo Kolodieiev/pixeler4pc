@@ -114,13 +114,24 @@ void Mp3Context::loadPlayerSettings()
   updateCpuFrequency(_is_radio_mode && !_track_name.isEmpty());
 }
 
+void Mp3Context::addSettingsScrollbar(EmptyLayout* layout)
+{
+  _scrollbar = new ScrollBar(ID_SCROLL);
+  _scrollbar->setSliderColor(THEME_SCROLLBAR_SLIDER);
+  layout->addWidget(_scrollbar);
+  _scrollbar->setWidth(SCROLLBAR_WIDTH);
+  _scrollbar->setHeight(_settings_menu->getHeight());
+  _scrollbar->setPos(UI_WIDTH - SCROLLBAR_WIDTH, _settings_menu->getYPosLoc());
+  _scrollbar->setMax(_settings_menu->getSize());
+}
+
 void Mp3Context::showSettingsTmpl()
 {
   EmptyLayout* layout = WidgetCreator::getEmptyLayout();
   _settings_menu = new FixedMenu(ID_F_MENU);
   layout->addWidget(_settings_menu);
   _settings_menu->setBackColor(COLOR_MENU_ITEM);
-  _settings_menu->setWidth(UI_WIDTH);
+  _settings_menu->setWidth(UI_WIDTH - SCROLLBAR_WIDTH - 2);
   _settings_menu->setHeight(UI_HEIGHT);
   _settings_menu->setItemHeight((UI_HEIGHT - 2) / 5);
 
@@ -129,8 +140,12 @@ void Mp3Context::showSettingsTmpl()
   for (uint8_t i = 0; i < 2; i++)
   {
     ToggleItem* item = new ToggleItem(ID_SETTINGS_MONO + i);
+    item->setBackColor(COLOR_MENU_ITEM);
+    item->getToggle()->setLeverColor(THEME_TOGGLE_LEVER);
+    item->getToggle()->setOnColor(THEME_TOGGLE_ON);
+    item->getToggle()->setOffColor(THEME_TOGGLE_OFF);
     _settings_menu->addItem(item);
-    item->setFocusBorderColor(COLOR_LIME);
+    item->setFocusBorderColor(THEME_FOCUS_BORDER);
     item->setFocusBackColor(COLOR_FOCUS_BACK);
     item->setChangingBorder(true);
     item->setChangingBack(true);
@@ -147,6 +162,7 @@ void Mp3Context::showSettingsTmpl()
   MenuItem* visualizer = WidgetCreator::getMenuItem(ID_SETTINGS_VISUALIZER);
   visualizer->setLabel(WidgetCreator::getItemLabel("Візуалізатор", font_10x20));
   _settings_menu->addItem(visualizer);
+  addSettingsScrollbar(layout);
   _mode = MODE_SETTINGS;
   setLayout(layout);
 }
@@ -157,13 +173,17 @@ void Mp3Context::showVisualizerSettings()
   _settings_menu = new FixedMenu(ID_F_MENU);
   layout->addWidget(_settings_menu);
   _settings_menu->setBackColor(COLOR_MENU_ITEM);
-  _settings_menu->setWidth(UI_WIDTH);
+  _settings_menu->setWidth(UI_WIDTH - SCROLLBAR_WIDTH - 2);
   _settings_menu->setHeight(UI_HEIGHT);
   _settings_menu->setItemHeight((UI_HEIGHT - 2) / 5);
 
   _visualizer_toggle = new ToggleItem(ID_VISUALIZER_ENABLED);
+  _visualizer_toggle->setBackColor(COLOR_MENU_ITEM);
+  _visualizer_toggle->getToggle()->setLeverColor(THEME_TOGGLE_LEVER);
+  _visualizer_toggle->getToggle()->setOnColor(THEME_TOGGLE_ON);
+  _visualizer_toggle->getToggle()->setOffColor(THEME_TOGGLE_OFF);
   _settings_menu->addItem(_visualizer_toggle);
-  _visualizer_toggle->setFocusBorderColor(COLOR_LIME);
+  _visualizer_toggle->setFocusBorderColor(THEME_FOCUS_BORDER);
   _visualizer_toggle->setFocusBackColor(COLOR_FOCUS_BACK);
   _visualizer_toggle->setChangingBorder(true);
   _visualizer_toggle->setChangingBack(true);
@@ -179,9 +199,10 @@ void Mp3Context::showVisualizerSettings()
   for (uint8_t i = 0; i < 6; ++i)
   {
     SpinItem* item = new SpinItem(ID_VISUALIZER_SENSITIVITY + i);
+    item->setBackColor(COLOR_MENU_ITEM);
     _visualizer_items[i] = item;
     _settings_menu->addItem(item);
-    item->setFocusBorderColor(COLOR_LIME);
+    item->setFocusBorderColor(THEME_FOCUS_BORDER);
     item->setFocusBackColor(COLOR_FOCUS_BACK);
     item->setChangingBorder(true);
     item->setChangingBack(true);
@@ -189,7 +210,7 @@ void Mp3Context::showVisualizerSettings()
     item->getSpin()->setFont(font_10x20);
     item->getSpin()->setWidth(50);
     item->getSpin()->setBackColor(COLOR_MENU_ITEM);
-    item->getSpin()->setTextColor(COLOR_WHITE);
+    item->getSpin()->setTextColor(THEME_TEXT);
     const bool gain_setting = i == 0 || i >= 3;
     item->getSpin()->setStep(gain_setting ? 1.0f : 5.0f);
     item->setMin(gain_setting ? 1.0f : 5.0f);
@@ -197,6 +218,7 @@ void Mp3Context::showVisualizerSettings()
     item->setValue(values[i]);
   }
   _visualizer_editing = false;
+  addSettingsScrollbar(layout);
   _mode = MODE_VISUALIZER;
   setLayout(layout);
   showToast("Утримуйте OK для збереження");
@@ -237,7 +259,7 @@ void Mp3Context::showEqualizerTmpl()
   _settings_menu = new FixedMenu(ID_F_MENU);
   layout->addWidget(_settings_menu);
   _settings_menu->setBackColor(COLOR_MENU_ITEM);
-  _settings_menu->setWidth(UI_WIDTH);
+  _settings_menu->setWidth(UI_WIDTH - SCROLLBAR_WIDTH - 2);
   _settings_menu->setHeight(UI_HEIGHT);
   _settings_menu->setItemHeight((UI_HEIGHT - 2) / 3);
 
@@ -245,9 +267,10 @@ void Mp3Context::showEqualizerTmpl()
   for (uint8_t i = 0; i < 3; i++)
   {
     SpinItem* item = new SpinItem(ID_EQ_LOW + i);
+    item->setBackColor(COLOR_MENU_ITEM);
     _eq_items[i] = item;
     _settings_menu->addItem(item);
-    item->setFocusBorderColor(COLOR_LIME);
+    item->setFocusBorderColor(THEME_FOCUS_BORDER);
     item->setFocusBackColor(COLOR_FOCUS_BACK);
     item->setChangingBorder(true);
     item->setChangingBack(true);
@@ -255,13 +278,14 @@ void Mp3Context::showEqualizerTmpl()
     item->getSpin()->setFont(font_10x20);
     item->getSpin()->setWidth(50);
     item->getSpin()->setBackColor(COLOR_MENU_ITEM);
-    item->getSpin()->setTextColor(COLOR_WHITE);
+    item->getSpin()->setTextColor(THEME_TEXT);
     item->getSpin()->setStep(1.0f);
     item->setMin(-12.0f);
     item->setMax(12.0f);
     item->setValue(_eq_gains[i]);
   }
   _eq_editing = false;
+  addSettingsScrollbar(layout);
   _mode = MODE_EQUALIZER;
   setLayout(layout);
   showToast("Утримуйте OK для збереження");
@@ -313,7 +337,7 @@ Mp3Context::Mp3Context(const String& directory, const String& track)
   }
   _audio.setVolumeSteps(30);
   _visualizer.setEffect(SpectrumVisualizer::BARS);
-  _visualizer.setColors(COLOR_MAIN_BACK, COLOR_CYAN, COLOR_MAGENTA);
+  _visualizer.setColors(COLOR_MAIN_BACK, THEME_SPECTRUM_START, THEME_SPECTRUM_END);
   _visualizer.setResponse(255, 180, 190);
   _visualizer.setSensitivity(3.0f);
   _visualizer.setTransientMode(true);
@@ -383,8 +407,8 @@ void Mp3Context::showPlaying(bool refresh)
   _track_name_lbl->setText(_track_name);
   _track_name_lbl->setAlign(IWidget::ALIGN_CENTER);
   _track_name_lbl->setGravity(IWidget::GRAVITY_CENTER);
-  _track_name_lbl->setBackColor(COLOR_BLACK);
-  _track_name_lbl->setTextColor(COLOR_ORANGE);
+  _track_name_lbl->setBackColor(COLOR_MAIN_BACK);
+  _track_name_lbl->setTextColor(THEME_TEXT_ACCENT);
   _track_name_lbl->setWidth(UI_WIDTH);
   _track_name_lbl->setHeight(20);
   _track_name_lbl->setAutoscroll(true);
@@ -394,9 +418,9 @@ void Mp3Context::showPlaying(bool refresh)
   {
     _progress = new ProgressBar(ID_PROGRESS);
     layout->addWidget(_progress);
-    _progress->setBackColor(COLOR_BLACK);
-    _progress->setProgressColor(COLOR_ORANGE);
-    _progress->setBorderColor(COLOR_WHITE);
+    _progress->setBackColor(THEME_PROGRESS_BACK);
+    _progress->setProgressColor(THEME_PROGRESS_FILL);
+    _progress->setBorderColor(THEME_PROGRESS_BORDER);
     _progress->setMax(9999);
     _progress->setWidth(UI_WIDTH);
     _progress->setHeight(10);
@@ -424,8 +448,8 @@ void Mp3Context::showPlaying(bool refresh)
     layout->addWidget(_stream_title_lbl);
     _stream_title_lbl->setAlign(IWidget::ALIGN_CENTER);
     _stream_title_lbl->setGravity(IWidget::GRAVITY_CENTER);
-    _stream_title_lbl->setBackColor(COLOR_BLACK);
-    _stream_title_lbl->setTextColor(COLOR_WHITE);
+    _stream_title_lbl->setBackColor(COLOR_MAIN_BACK);
+    _stream_title_lbl->setTextColor(THEME_TEXT);
     _stream_title_lbl->setWidth(UI_WIDTH);
     _stream_title_lbl->setFont(font_inr24);
     _stream_title_lbl->setPos(0, _track_name_lbl->getYPos() + _track_name_lbl->getHeight() + 5);
@@ -476,7 +500,7 @@ void Mp3Context::showPlaying(bool refresh)
   _volume_lbl->setHeight(15);
   _volume_lbl->setWidth(20);
   _volume_lbl->setBackColor(COLOR_MAIN_BACK);
-  _volume_lbl->setTextColor(COLOR_ORANGE);
+  _volume_lbl->setTextColor(THEME_TEXT_ACCENT);
 
   uint16_t y_pos;
   if (!_is_radio_mode)
@@ -527,6 +551,7 @@ void Mp3Context::showTracksTmpl()
   _tracks_list->setOnPrevItemsLoadHandler(onPrevItemsLoad, this);
 
   _scrollbar = new ScrollBar(ID_SCROLL);
+  _scrollbar->setSliderColor(THEME_SCROLLBAR_SLIDER);
   layout->addWidget(_scrollbar);
   _scrollbar->setWidth(SCROLLBAR_WIDTH);
   _scrollbar->setHeight(UI_HEIGHT);
@@ -554,6 +579,7 @@ void Mp3Context::showPlaylistsTmpl()
   _playlists_list->setItemHeight((UI_HEIGHT - 2) / PLAYLIST_ITEMS_NUM);
 
   _scrollbar = new ScrollBar(ID_SCROLL);
+  _scrollbar->setSliderColor(THEME_SCROLLBAR_SLIDER);
   layout->addWidget(_scrollbar);
   _scrollbar->setWidth(SCROLLBAR_WIDTH);
   _scrollbar->setHeight(UI_HEIGHT);
@@ -606,6 +632,7 @@ void Mp3Context::makeMenuPlaylistsItems(std::vector<MenuItem*>& items)
     items.push_back(item);
 
     Label* lbl = new Label(1);
+    lbl->setTextColor(THEME_TEXT);
     item->setLabel(lbl);
     lbl->setAutoscrollInFocus(true);
     lbl->setFont(font_9x15);
@@ -657,6 +684,7 @@ void Mp3Context::makeMenuTracksItems(std::vector<MenuItem*>& items, uint16_t fil
     items.push_back(item);
 
     Label* lbl = new Label(1);
+    lbl->setTextColor(THEME_TEXT);
     item->setLabel(lbl);
     lbl->setAutoscrollInFocus(true);
     lbl->setFont(font_9x15);
@@ -1129,6 +1157,7 @@ void Mp3Context::up()
     else
     {
       _settings_menu->focusUp();
+      _scrollbar->setValue(_settings_menu->getCurrFocusPos());
     }
   }
 }
@@ -1171,6 +1200,7 @@ void Mp3Context::down()
     else
     {
       _settings_menu->focusDown();
+      _scrollbar->setValue(_settings_menu->getCurrFocusPos());
     }
   }
 }
@@ -1355,8 +1385,8 @@ void Mp3Context::ok()
   {
     _eq_editing = !_eq_editing;
     SpinItem* item = _settings_menu->getCurrItem()->castTo<SpinItem>();
-    item->getLabel()->setTextColor(_eq_editing ? COLOR_ORANGE : COLOR_WHITE);
-    item->getSpin()->setTextColor(_eq_editing ? COLOR_ORANGE : COLOR_WHITE);
+    item->getLabel()->setTextColor(_eq_editing ? THEME_TEXT_ACCENT : THEME_TEXT);
+    item->getSpin()->setTextColor(_eq_editing ? THEME_TEXT_ACCENT : THEME_TEXT);
   }
   else if (_mode == MODE_VISUALIZER)
   {
@@ -1368,8 +1398,8 @@ void Mp3Context::ok()
     {
       _visualizer_editing = !_visualizer_editing;
       SpinItem* item = _settings_menu->getCurrItem()->castTo<SpinItem>();
-      item->getLabel()->setTextColor(_visualizer_editing ? COLOR_ORANGE : COLOR_WHITE);
-      item->getSpin()->setTextColor(_visualizer_editing ? COLOR_ORANGE : COLOR_WHITE);
+      item->getLabel()->setTextColor(_visualizer_editing ? THEME_TEXT_ACCENT : THEME_TEXT);
+      item->getSpin()->setTextColor(_visualizer_editing ? THEME_TEXT_ACCENT : THEME_TEXT);
     }
   }
 }

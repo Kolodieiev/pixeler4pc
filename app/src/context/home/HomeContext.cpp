@@ -90,10 +90,11 @@ HomeContext::HomeContext()
   lbl->setGravity(IWidget::GRAVITY_CENTER);
   lbl->setAlign(IWidget::ALIGN_CENTER);
   lbl->setTextSize(2);
-  lbl->setTextColor(COLOR_CYAN);
+  lbl->setTextColor(THEME_HOME_MESSAGE);
   lbl->setTransparent(true);
 
   _batt_volt_lbl = new Label(ID_BAT_LVL);
+  _batt_volt_lbl->setTextColor(THEME_TEXT);
   layout->addWidget(_batt_volt_lbl);
   _batt_volt_lbl->setText(STR_EMPTY_BAT);
   _batt_volt_lbl->setWidth(ICO_BATTERY_WIDTH);
