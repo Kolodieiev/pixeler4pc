@@ -24,6 +24,7 @@ public:
    * @param height Висота області.
    */
   SpectrumVisualizer(pixeler::DisplayWrapper* display, uint16_t x, uint16_t y, uint16_t width, uint16_t height);
+  ~SpectrumVisualizer();
   SpectrumVisualizer(const SpectrumVisualizer&) = delete;
   SpectrumVisualizer& operator=(const SpectrumVisualizer&) = delete;
 
@@ -79,6 +80,18 @@ public:
   void draw();
 
 private:
+  /**
+   * @brief Малює спектр стовпчиками.
+   */
+  void drawBars();
+
+  /**
+   * @brief Малює спектр лінією.
+   *
+   * @param mirrored Чи віддзеркалювати лінію.
+   */
+  void drawLine(bool mirrored);
+
   pixeler::DisplayWrapper* _display;
   float _levels[16]{};
   float _transient_baseline[16]{};

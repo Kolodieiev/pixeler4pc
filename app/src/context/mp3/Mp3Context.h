@@ -112,7 +112,6 @@ private:
   //
   void showPlaylistsTmpl();
   void fillPlaylists();
-  void makeMenuPlaylistsItems(std::vector<MenuItem*>& items);
   //
   void showTracksTmpl();
   void fillTracks(uint16_t track_pos);

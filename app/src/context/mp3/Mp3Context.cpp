@@ -569,77 +569,12 @@ void Mp3Context::showPlaylistsTmpl()
   _track_name = SettingsManager::get(STR_TRACK_NAME_PREF);
   _track_pos = atoi(SettingsManager::get(STR_TRACK_POS_PREF).c_str());
   _track_time = atoi(SettingsManager::get(STR_TRACK_TIME_PREF).c_str());
-  IWidgetContainer* layout = WidgetCreator::getEmptyLayout();
-
-  _playlists_list = new FixedMenu(ID_F_MENU);
-  layout->addWidget(_playlists_list);
-  _playlists_list->setBackColor(COLOR_MENU_ITEM);
-  _playlists_list->setWidth(UI_WIDTH - SCROLLBAR_WIDTH);
-  _playlists_list->setHeight(UI_HEIGHT);
-  _playlists_list->setItemHeight((UI_HEIGHT - 2) / PLAYLIST_ITEMS_NUM);
-
-  _scrollbar = new ScrollBar(ID_SCROLL);
-  _scrollbar->setSliderColor(THEME_SCROLLBAR_SLIDER);
-  layout->addWidget(_scrollbar);
-  _scrollbar->setWidth(SCROLLBAR_WIDTH);
-  _scrollbar->setHeight(UI_HEIGHT);
-  _scrollbar->setPos(UI_WIDTH - SCROLLBAR_WIDTH, 0);
-
-  if (!_playlist_name.isEmpty() && !_track_name.isEmpty() &&
-      _fs.fileExistSilently(getTrackPath(_playlist_name.c_str(), _track_name.c_str()).c_str()))
-  {
-    MenuItem* cont_item = WidgetCreator::getMenuItem(ID_CONT_ITEM);
-    _playlists_list->addItem(cont_item);
-
-    Label* cont_lbl = WidgetCreator::getItemLabel(STR_CONTINUE, font_10x20);
-    cont_item->setLabel(cont_lbl);
-  }
-
-  MenuItem* settings_item = WidgetCreator::getMenuItem(ID_SETTINGS_ITEM);
-  settings_item->setLabel(WidgetCreator::getItemLabel("Налаштування", font_10x20));
-  _playlists_list->addItem(settings_item);
-
-  _mode = MODE_PLST_SEL;
-
-  setLayout(layout);
+  showTracksTmpl();
 }
 
 void Mp3Context::fillPlaylists()
 {
-  std::vector<MenuItem*> items;
-  makeMenuPlaylistsItems(items);
-
-  uint16_t size = items.size();
-
-  for (size_t i = 0; i < size; ++i)
-    _playlists_list->addItem(items[i]);
-
-  _scrollbar->setValue(0);
-  _scrollbar->setMax(_playlists_list->getSize());
-}
-
-void Mp3Context::makeMenuPlaylistsItems(std::vector<MenuItem*>& items)
-{
-  items.clear();
-
-  uint16_t playlist_num = _playlists.size();
-  items.reserve(playlist_num);
-
-  for (uint16_t i = 0, counter = ID_CONT_ITEM; i < playlist_num; ++i)
-  {
-    ++counter;
-    MenuItem* item = WidgetCreator::getMenuItem(counter);
-    items.push_back(item);
-
-    Label* lbl = new Label(1);
-    lbl->setTextColor(THEME_TEXT);
-    item->setLabel(lbl);
-    lbl->setAutoscrollInFocus(true);
-    lbl->setFont(font_9x15);
-    if (_playlists[i].isDir())
-      item->setImage(WidgetCreator::getFolderIcon());
-    lbl->setText(_playlists[i].getName());
-  }
+  fillTracks(0);
 }
 
 void Mp3Context::fillTracks(uint16_t track_pos)
@@ -701,6 +636,17 @@ void Mp3Context::showPlMenu()
 
   _context_menu = WidgetCreator::getContextMenu(ID_PL_MENU);
   getLayout()->addWidget(_context_menu);
+
+  if (!_playlist_name.isEmpty() && !_track_name.isEmpty() &&
+      _fs.fileExistSilently(getTrackPath(_playlist_name.c_str(), _track_name.c_str()).c_str()))
+  {
+    MenuItem* item = WidgetCreator::getMenuItem(ID_CONT_ITEM);
+    item->setLabel(WidgetCreator::getItemLabel(STR_CONTINUE, font_9x15));
+    _context_menu->addItem(item);
+  }
+  MenuItem* settings_item = WidgetCreator::getMenuItem(ID_SETTINGS_ITEM);
+  settings_item->setLabel(WidgetCreator::getItemLabel("Налаштування", font_9x15));
+  _context_menu->addItem(settings_item);
 
   const uint16_t selected = _tracks_list->getCurrItemID();
   if (selected && selected <= _explorer.getEntries().size() && !_explorer.getEntries()[selected - 1].isDir())
@@ -1331,7 +1277,35 @@ void Mp3Context::ok()
   {
     uint16_t id = _context_menu->getCurrItemID();
 
-    if (id == ID_ITEM_DEL)
+    if (id == ID_SETTINGS_ITEM)
+    {
+      _settings_from_playing = false;
+      showSettingsTmpl();
+    }
+    else if (id == ID_CONT_ITEM)
+    {
+      if (!_fs.fileExistSilently(getTrackPath(_playlist_name.c_str(), _track_name.c_str()).c_str()) ||
+          _explorer.open(_playlist_name) != FileExplorer::OK)
+      {
+        showToast("Збережений трек не знайдено");
+        return;
+      }
+      _tracks.clear();
+      indexTracks();
+      for (size_t i = 0; i < _tracks.size(); ++i)
+        if (_track_name == _tracks[i].getName())
+        {
+          _track_pos = i;
+          showTracksTmpl();
+          fillTracks(0);
+          playTrack(true);
+          return;
+        }
+      showTracksTmpl();
+      fillTracks(0);
+      showToast("Збережений трек не знайдено");
+    }
+    else if (id == ID_ITEM_DEL)
     {
       const String selected_name = _tracks_list->getCurrItemText();
       if (selected_name.isEmpty())
@@ -1491,8 +1465,7 @@ void Mp3Context::back()
   {
     if (_explorer.getPath() == ROOT_PATH)
     {
-      showPlaylistsTmpl();
-      fillPlaylists();
+      openContext(new MenuContext());
     }
     else if (_explorer.openParent() != FileExplorer::OK)
     {
@@ -1525,8 +1498,8 @@ void Mp3Context::back()
     }
     else
     {
-      showPlaylistsTmpl();
-      fillPlaylists();
+      showTracksTmpl();
+      fillTracks(0);
     }
   }
   else if (_mode == MODE_EQUALIZER)
