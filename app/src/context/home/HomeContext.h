@@ -18,7 +18,8 @@ protected:
 private:
   enum WidgetId : uint8_t
   {
-    ID_WALLPAPER = 1
+    ID_WALLPAPER = 1,
+    ID_MESSAGE_LBL
   };
 
   ImageResource* _wall_res{nullptr};

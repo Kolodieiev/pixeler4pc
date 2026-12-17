@@ -49,8 +49,9 @@ HomeContext::HomeContext()
     }
   }
 
-  if (!_wall_res)
-    layout->addWidget(WidgetCreator::getStatusMsgLable(2, "Enter — меню"));
+  Label* hint = WidgetCreator::getStatusMsgLable(ID_MESSAGE_LBL, "Натисни Enter");
+  hint->setTransparent(true);
+  layout->addWidget(hint);
 }
 
 HomeContext::~HomeContext()
