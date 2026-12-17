@@ -664,7 +664,7 @@ namespace pixeler
     const bool force_refresh = _server->hasArg("refresh");
     if (force_refresh || !_is_dir_cached || !_cached_dir.equals(rel_dir))
     {
-      if (!_fs.indexAll(full_dir.c_str(), &_dir_entries))
+      if (!_fs.indexAll(full_dir.c_str(), _dir_entries))
       {
         _is_dir_cached = false;
         _server->send(500, "text/plain", "Directory read error");
@@ -948,19 +948,10 @@ namespace pixeler
 
   bool FileServer::finishUpload()
   {
-    _fs.closeFile(_in_file);
-    bool success = true;
-    if (_upload_replace && _fs.fileExistSilently(_upload_target_path.c_str()) &&
-        !_fs.rmFile(_upload_target_path.c_str()))
-    {
-      log_e("Не вдалося замінити файл; завантаження збережено: %s", _upload_temp_path.c_str());
-      success = false;
-    }
-    else if (!_fs.rename(_upload_temp_path.c_str(), _upload_target_path.c_str()))
-    {
-      log_e("Не вдалося перейменувати завантаження; файл збережено: %s", _upload_temp_path.c_str());
-      success = false;
-    }
+    const bool success = _fs.closeFile(_in_file) &&
+                         _fs.rename(_upload_temp_path.c_str(), _upload_target_path.c_str(), _upload_replace);
+    if (!success)
+      log_e("Не вдалося завершити завантаження: %s", _upload_temp_path.c_str());
 
     _upload_temp_path.clear();
     _upload_target_path.clear();

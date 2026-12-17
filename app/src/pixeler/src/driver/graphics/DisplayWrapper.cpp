@@ -62,6 +62,12 @@ namespace pixeler
 #endif  // #ifdef GRAPHICS_ENABLED
   }
 
+  uint32_t DisplayWrapper::drawCircularText(const char* str, uint16_t radius, int16_t angle, float anchor, uint32_t scroll_px)
+  {
+    _is_buff_changed = true;
+    return _canvas->drawCircularText(str, radius, angle, anchor, scroll_px);
+  }
+
   void DisplayWrapper::setPPA(bool state)
   {
   }
@@ -342,42 +348,16 @@ namespace pixeler
   }
 #endif  // ENABLE_SCREENSHOTER
 
-#ifdef PIN_DISPLAY_BL
-  void DisplayWrapper::enableBackLight()
-  {
-#ifdef HAS_BL_PWM
-    ledcAttach(PIN_DISPLAY_BL, DISPLAY_BL_PWM_FREQ, DISPLAY_BL_PWM_RES);
-    ledcWrite(PIN_DISPLAY_BL, _cur_brightness);
-#else
-    pinMode(PIN_DISPLAY_BL, OUTPUT);
-    digitalWrite(PIN_DISPLAY_BL, HIGH);
-#endif  // HAS_BL_PWM
-  }
-
-  void DisplayWrapper::disableBackLight()
-  {
-#ifdef HAS_BL_PWM
-    ledcDetach(PIN_DISPLAY_BL);
-#endif  // HAS_BL_PWM
-    digitalWrite(PIN_DISPLAY_BL, LOW);
-  }
-
-#ifdef HAS_BL_PWM
   void DisplayWrapper::setBrightness(uint8_t value)
   {
-    if (value == 0)
-      fillScreen(COLOR_BLACK);
-
     _cur_brightness = value;
-    ledcWrite(PIN_DISPLAY_BL, value);
+    _is_buff_changed = true;
   }
 
   uint8_t DisplayWrapper::getBrightness() const
   {
     return _cur_brightness;
   }
-#endif  // HAS_BL_PWM
-#endif  // PIN_DISPLAY_BL
 
 #ifdef GRAPHICS_ENABLED
   void DisplayWrapper::__flush()
@@ -420,7 +400,7 @@ namespace pixeler
 #endif  // SHOW_FPS
 
       xSemaphoreTake(_sync_mutex, portMAX_DELAY);
-      _canvas->flushMainBuff();
+      _canvas->flushMainBuff(_cur_brightness);
       xSemaphoreGive(_sync_mutex);
 
 #ifdef ENABLE_SCREENSHOTER

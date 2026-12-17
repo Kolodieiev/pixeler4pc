@@ -2,7 +2,6 @@
 //
 #include "../WidgetCreator.h"
 #include "./res/book.h"
-#include "./res/chip.h"
 #include "./res/headphones.h"
 #include "./res/joystick.h"
 #include "./res/map.h"
@@ -15,25 +14,29 @@
 #include "context/map/MapContext.h"
 #include "context/menu/MenuContext.h"
 #include "context/mp3/Mp3Context.h"
+#include "context/pref/PrefSelectContext.h"
+#include "context/reader/ReaderContext.h"
 #include "context/wifi/WiFiContext.h"
 #include "widget/layout/EmptyLayout.h"
 #include "widget/menu/item/MenuItem.h"
 
-#define ICO_WH 35
+static constexpr uint8_t MENU_ICON_SIZE{35};
 
 static const char STR_MUSIC_ITEM[] = "Музика";
 static const char STR_READER_ITEM[] = "Читалка";
-static const char STR_W_TALKIE_ITEM[] = "Рація";
 static const char STR_FILES_ITEM[] = "Файли";
 static const char STR_GAME_ITEM[] = "Ігри";
 static const char STR_WIFI_ITEM[] = "Підключення";
-static const char STR_FIRMWARE_ITEM[] = "Прошивка";
 static const char STR_MAP_ITEM[] = "Мапа";
+static constexpr char MENU_UNKNOWN_CONTEXT_PREFIX[] = "Невідомий ідентифікатор контексту: ";
 
 uint8_t MenuContext::_last_sel_item_pos;
 
 MenuContext::MenuContext()
 {
+  setCpuFrequency(FREQ_MIN);
+
+  //
   EmptyLayout* layout = WidgetCreator::getEmptyLayout();
   setLayout(layout);
   //
@@ -44,9 +47,6 @@ MenuContext::MenuContext()
   _menu->setHeight(UI_HEIGHT);
   _menu->setItemHeight(UI_HEIGHT / 4 - 2);
   _menu->setPos(DISPLAY_PADDING, 0);
-  // _menu->setTouchSupport(true);
-  _menu->setTouchable(true);
-
   //
   _scrollbar = new ScrollBar(ID_SCROLLBAR);
   _scrollbar->setSliderColor(THEME_SCROLLBAR_SLIDER);
@@ -56,107 +56,32 @@ MenuContext::MenuContext()
   _scrollbar->setPos(_menu->getWidth() + _menu->getXPos(), _menu->getYPos());
   _scrollbar->setBackColor(COLOR_MAIN_BACK);
 
-  // Файли
-  MenuItem* files_item = WidgetCreator::getMenuItem(ID_ITEM_FILES);
-  _menu->addItem(files_item);
-  // files_item->setTouchable(true);
-
-  Image* files_img = new Image(1);
-  files_item->setImage(files_img);
-  files_img->setTransparent(true);
-  files_img->setWidth(ICO_WH);
-  files_img->setHeight(ICO_WH);
-  files_img->setSrc(SD_IMG);
-
-  Label* files_lbl = WidgetCreator::getItemLabel(STR_FILES_ITEM, font_10x20);
-  files_item->setLabel(files_lbl);
-
-  // Музика
-  MenuItem* mp3_item = WidgetCreator::getMenuItem(ID_ITEM_MP3);
-  _menu->addItem(mp3_item);
-
-  Image* mp3_img = new Image(1);
-  mp3_item->setImage(mp3_img);
-  mp3_img->setTransparent(true);
-  mp3_img->setWidth(ICO_WH);
-  mp3_img->setHeight(ICO_WH);
-  mp3_img->setSrc(HEADPHONES_IMG);
-
-  Label* mp3_lbl = WidgetCreator::getItemLabel(STR_MUSIC_ITEM, font_10x20);
-  mp3_item->setLabel(mp3_lbl);
-
-  // Мапа
-  MenuItem* map_item = WidgetCreator::getMenuItem(ID_ITEM_MAP);
-  _menu->addItem(map_item);
-
-  Image* map_img = files_img->clone(1);
-  map_item->setImage(map_img);
-  map_img->setSrc(MAP_IMG);
-
-  Label* map_lbl = WidgetCreator::getItemLabel(STR_MAP_ITEM, font_10x20);
-  map_item->setLabel(map_lbl);
-
-  // Ігри
-  MenuItem* game_item = WidgetCreator::getMenuItem(ID_ITEM_GAMES);
-  _menu->addItem(game_item);
-
-  Image* game_img = new Image(1);
-  game_item->setImage(game_img);
-  game_img->setTransparent(true);
-  game_img->setWidth(ICO_WH);
-  game_img->setHeight(ICO_WH);
-  game_img->setSrc(JOYSTICK_IMG);
-
-  Label* game_lbl = WidgetCreator::getItemLabel(STR_GAME_ITEM, font_10x20);
-  game_item->setLabel(game_lbl);
-
-  // Читалка
-  MenuItem* read_item = WidgetCreator::getMenuItem(ID_ITEM_READER);
-  _menu->addItem(read_item);
-
-  Image* read_img = new Image(1);
-  read_item->setImage(read_img);
-  read_img->setTransparent(true);
-  read_img->setWidth(ICO_WH);
-  read_img->setHeight(ICO_WH);
-  read_img->setSrc(BOOK_IMG);
-
-  Label* read_lbl = WidgetCreator::getItemLabel(STR_READER_ITEM, font_10x20);
-  read_item->setLabel(read_lbl);
-
-  // WiFi
-  MenuItem* wifi_item = WidgetCreator::getMenuItem(ID_ITEM_WIFI);
-  _menu->addItem(wifi_item);
-
-  Image* wifi_img = new Image(1);
-  wifi_item->setImage(wifi_img);
-  wifi_img->setTransparent(true);
-  wifi_img->setWidth(ICO_WH);
-  wifi_img->setHeight(ICO_WH);
-  wifi_img->setSrc(WIFI_IMG);
-
-  Label* wifi_lbl = WidgetCreator::getItemLabel(STR_WIFI_ITEM, font_10x20);
-  wifi_item->setLabel(wifi_lbl);
-
-  // Налаштування
-  MenuItem* pref_item = WidgetCreator::getMenuItem(ID_ITEM_PREF_SEL);
-  _menu->addItem(pref_item);
-
-  Image* pref_img = new Image(1);
-  pref_item->setImage(pref_img);
-  pref_img->setTransparent(true);
-  pref_img->setWidth(ICO_WH);
-  pref_img->setHeight(ICO_WH);
-  pref_img->setSrc(SETTINGS_IMG);
-
-  Label* pref_lbl = WidgetCreator::getItemLabel(STR_PREFERENCES, font_10x20);
-  pref_item->setLabel(pref_lbl);
-
+  addMenuItem(ID_ITEM_FILES, STR_FILES_ITEM, SD_IMG);
+  addMenuItem(ID_ITEM_MP3, STR_MUSIC_ITEM, HEADPHONES_IMG);
+  addMenuItem(ID_ITEM_MAP, STR_MAP_ITEM, MAP_IMG);
+  addMenuItem(ID_ITEM_GAMES, STR_GAME_ITEM, JOYSTICK_IMG);
+  addMenuItem(ID_ITEM_READER, STR_READER_ITEM, BOOK_IMG);
+  addMenuItem(ID_ITEM_WIFI, STR_WIFI_ITEM, WIFI_IMG);
+  addMenuItem(ID_ITEM_PREF_SEL, STR_PREFERENCES, SETTINGS_IMG);
   //
   _scrollbar->setMax(_menu->getSize());
 
   _menu->setCurrFocusPos(_last_sel_item_pos);
   _scrollbar->setValue(_last_sel_item_pos);
+}
+
+void MenuContext::addMenuItem(uint16_t id, const char* text, const uint16_t* icon)
+{
+  MenuItem* item = WidgetCreator::getMenuItem(id);
+  _menu->addItem(item);
+
+  Image* image = new Image(1);
+  item->setImage(image);
+  image->setTransparent(true);
+  image->setWidth(MENU_ICON_SIZE);
+  image->setHeight(MENU_ICON_SIZE);
+  image->setSrc(icon);
+  item->setLabel(WidgetCreator::getItemLabel(text, font_10x20));
 }
 
 MenuContext::~MenuContext()
@@ -187,32 +112,6 @@ void MenuContext::update()
     _last_sel_item_pos = 0;
     openContext(new HomeContext());
   }
-  else
-  {
-    // Приклад обробки свайпів та дотиків мишею.
-    // Зверни увагу, що в налаштуванні меню закоментовано підтримку сенсорного вигляду.
-    // Тому воно має підтримку кнопок і відповідний вигляд.
-
-    ITouchscreen::Swipe swipe = _input.getSwipe();
-
-    if (swipe == ITouchscreen::SWIPE_L)
-    {
-      _last_sel_item_pos = 0;
-      openContext(new HomeContext());
-    }
-    else if (swipe == ITouchscreen::SWIPE_U)
-    {
-      up();
-    }
-    else if (swipe == ITouchscreen::SWIPE_D)
-    {
-      down();
-    }
-    else if (_input.isReleased())
-    {
-      okTouch();
-    }
-  }
 }
 
 void MenuContext::up()
@@ -229,7 +128,7 @@ void MenuContext::down()
 
 void MenuContext::ok()
 {
-  uint16_t id = _menu->getCurrItemID();
+  const uint16_t id = _menu->getCurrItemID();
   _last_sel_item_pos = _menu->getCurrFocusPos();
 
   IContext* context{nullptr};
@@ -248,43 +147,17 @@ void MenuContext::ok()
     case ID_ITEM_GAMES:
       context = new GameListContext();
       break;
+    case ID_ITEM_READER:
+      context = new ReaderContext();
+      break;
     case ID_ITEM_WIFI:
       context = new WiFiContext();
       break;
-    default:
-      log_e("Невідомий ідентифікатор контексту: %u", id);
-      break;
-  }
-
-  if (context)
-    openContext(context);
-}
-
-void MenuContext::okTouch()
-{
-  uint16_t x = _input.getTouchX();
-  uint16_t y = _input.getTouchY();
-
-  IWidget* menu_item = _menu->findTouchableAt(x, y);
-  if (!menu_item)
-    return;
-
-  _last_sel_item_pos = _menu->getPageNum();
-
-  uint16_t item_id = menu_item->getID();
-
-  IContext* context{nullptr};
-
-  switch (item_id)
-  {
-    case ID_ITEM_FILES:
-      context = new FilesContext();
-      break;
-    case ID_ITEM_GAMES:
-      context = new GameListContext();
+    case ID_ITEM_PREF_SEL:
+      context = new PrefSelectContext();
       break;
     default:
-      log_e("Невідомий ідентифікатор контексту: %u", item_id);
+      log_e("%s%u", MENU_UNKNOWN_CONTEXT_PREFIX, static_cast<unsigned>(id));
       break;
   }
 

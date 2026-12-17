@@ -199,6 +199,18 @@ public:
     wrap = w;
   }
 
+  /**
+   * @brief Малює текст по колу навколо центра поточних меж тексту.
+   *
+   * @param str Рядок UTF-8.
+   * @param radius Радіус базової лінії в пікселях.
+   * @param angle Кут у градусах за годинниковою стрілкою від верхньої точки.
+   * @param anchor Частка довжини рядка перед заданим кутом (0..1).
+   * @param scroll_px Зміщення вздовж кола в пікселях.
+   * @return Повна довжина рядка в пікселях.
+   */
+  uint32_t drawCircularText(const char* str, uint16_t radius, int16_t angle, float anchor, uint32_t scroll_px = 0);
+
   size_t write(uint8_t ch);
   size_t write(const uint8_t* buffer, size_t size);
 
@@ -283,7 +295,7 @@ public:
    */
   bool isPPAEnabled() const;
 
-  void flushMainBuff();
+  void flushMainBuff(uint8_t brightness);
   void duplicateMainBuff();
   void flushSecondBuff();
   void draw16bitRGBBitmap(int16_t x, int16_t y, const uint16_t* bitmap, int16_t w, int16_t h);
@@ -321,6 +333,23 @@ public:
       int16_t framebuffer_h);
 
 private:
+  /**
+   * @brief Read a text byte, combining Cyrillic letters with a following breve or diaeresis.
+   *
+   * @param[in,out] text Current position, advanced past the consumed bytes.
+   * @param end End of the buffer, or nullptr for a null-terminated string.
+   * @return Next byte for the glyph decoder.
+   */
+  uint8_t nextTextByte(const char*& text, const char* end = nullptr) const;
+
+  /**
+   * @brief Consume a byte and prepare the U8g2 decoder for a complete glyph.
+   *
+   * @param c Next input byte.
+   * @return True if a glyph is ready, false for incomplete or missing glyphs and line breaks.
+   */
+  bool loadGlyph(uint8_t c);
+
   uint16_t u8g2_font_get_word(const uint8_t* font, uint8_t offset);
   uint8_t u8g2_font_decode_get_unsigned_bits(uint8_t cnt);
   int8_t u8g2_font_decode_get_signed_bits(uint8_t cnt);

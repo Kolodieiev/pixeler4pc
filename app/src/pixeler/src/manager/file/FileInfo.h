@@ -1,12 +1,12 @@
 /**
  * @file FileInfo.h
  * @brief Структура для збереження мінімальної інформації про файл.
- * @details
+ * @details 
  */
 
 #pragma once
 
-#include "defines.h"
+#include <WString.h>
 
 namespace pixeler
 {

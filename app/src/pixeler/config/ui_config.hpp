@@ -1,5 +1,5 @@
 #pragma once
 
-#include "context/home/HomeContext.h"
+#include "context/splash/SplashContext.h"
 
-#define START_CONTEXT HomeContext  // Клас контексту, який буде завантажено першим, після ініціалізації Pixeler.
+#define START_CONTEXT SplashContext  // Клас контексту, який буде завантажено першим, після ініціалізації Pixeler.

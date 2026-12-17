@@ -1,5 +1,7 @@
 #include "FileInfo.h"
 
+#include <Arduino.h>
+
 #include <cstring>
 
 namespace pixeler
@@ -41,12 +43,12 @@ namespace pixeler
     if (!suffix)
       return false;
 
-    size_t suffix_len = strlen(suffix);
+    const size_t suffix_len = std::strlen(suffix);
 
     if (_name_len < suffix_len)
       return false;
 
-    return strcmp(_name + _name_len - suffix_len, suffix) == 0;
+    return std::memcmp(_name + _name_len - suffix_len, suffix, suffix_len) == 0;
   }
 
   uint32_t FileInfo::getNameLen() const
@@ -113,7 +115,8 @@ namespace pixeler
     return std::strcmp(_name, other._name) < 0;
   }
 
-  FileInfo::FileInfo(FileInfo&& other) noexcept : _name(other._name), _is_dir(other._is_dir), _name_len{other._name_len}
+  FileInfo::FileInfo(FileInfo&& other) noexcept
+      : _name{other._name}, _name_len{other._name_len}, _is_dir{other._is_dir}
   {
     other._name = nullptr;
   }

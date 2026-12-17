@@ -146,6 +146,18 @@ namespace pixeler
      * @param[out] h_out Кількість пікселів, яку займатиме текст по висоті.
      */
     void calcTextBounds(const char* str, int16_t x, int16_t y, int16_t& x_out, int16_t& y_out, uint16_t& w_out, uint16_t& h_out);
+    /**
+     * @brief Малює текст по колу навколо центра поточних меж тексту.
+     *
+     * @param str Рядок UTF-8.
+     * @param radius Радіус базової лінії в пікселях.
+     * @param angle Кут у градусах за годинниковою стрілкою від верхньої точки.
+     * @param anchor Частка довжини рядка перед заданим кутом (0..1).
+     * @param scroll_px Зміщення вздовж кола в пікселях.
+     * @return Повна довжина рядка в пікселях.
+     */
+    uint32_t drawCircularText(const char* str, uint16_t radius, int16_t angle, float anchor, uint32_t scroll_px = 0);
+
 
     /**
      * @brief Встановлює колір пікселя на канвасі.
@@ -326,20 +338,6 @@ namespace pixeler
     void takeScreenshot();
 #endif  // ENABLE_SCREENSHOTER
 
-#ifdef PIN_DISPLAY_BL
-    /**
-     * @brief Вмикає підсвітку дисплея зі 100% яскравістю.
-     *
-     */
-    void enableBackLight();
-
-    /**
-     * @brief Вимикає підсвітку дисплея
-     *
-     */
-    void disableBackLight();
-
-#ifdef HAS_BL_PWM
     /**
      * @brief Встановлює яскравість підсвітки дисплея.
      * Де 0 - підсвітка вимкнена, а 255 - рівень яскравості максимальний.
@@ -354,8 +352,6 @@ namespace pixeler
      * @return uint8_t
      */
     uint8_t getBrightness() const;
-#endif  // HAS_BL_PWM
-#endif  // PIN_DISPLAY_BL
 
   private:
 #ifdef ENABLE_SCREENSHOTER
@@ -378,9 +374,7 @@ namespace pixeler
     volatile bool _take_screenshot{false};
     bool _is_buff_changed = false;
 
-#ifdef HAS_BL_PWM
     uint8_t _cur_brightness{255};
-#endif  // HAS_BL_PWM
   };
 
   /**

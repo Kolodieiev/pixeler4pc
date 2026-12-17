@@ -2,8 +2,8 @@
 
 #include <stdint.h>
 
-#include "manager/FileManager.h"
 #include "lib/lua/res/lua_strs.h"
+#include "manager/FileManager.h"
 
 const char STR_FILE_TYPE[] = "FILE*";
 //
@@ -133,9 +133,7 @@ int lua_sd_write_file(lua_State* L)
   size_t len;
   const char* buf = luaL_checklstring(L, 2, &len);
 
-  size_t bytes_write = pixeler::_fs.writeFile(path, buf, len);
-
-  lua_pushboolean(L, bytes_write == len);
+  lua_pushboolean(L, pixeler::_fs.writeFileExact(path, buf, len));
 
   return 1;
 }

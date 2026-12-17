@@ -40,6 +40,13 @@ Full framework documentation is available in the main [**Pixeler repository**](h
 - **🌐 Networking:** Emulates Wi-Fi state while using Linux sockets for UDP, TCP, HTTP and HTTPS. This is not a complete ESP32 networking implementation.
 - **⚡ Fast Iteration:** Build and debug directly in **VS Code** with instant launch instead of waiting for microcontroller flashing.
 
+### Desktop example
+
+The default example follows Perfect Devboard. Press `Enter` on the home screen
+to open Files, Music, Maps, Games, Reader, Wi-Fi or Settings. The first launch
+creates `~/Pixeler`. Copy a `.txt` book, `.mp3` track, `.png` image or `.lua`
+script there to open it in the emulator. File transfers use port `8080`.
+
 ### 📚 PC Guides
 
 - [Wi-Fi, HTTP(S) and networking limitations](docs/network.md)
@@ -132,6 +139,14 @@ set(EN_STATIC_SFML_LIB ON)  # ON if local SFML libraries are built statically, o
 - **🔊 Звук:** Вивід I2S емулюється через SFML Audio; на Linux можна використовувати звуковий програвач Pixeler і сумісні WAV-ресурси.
 - **🌐 Мережа:** Стан Wi-Fi імітується, а UDP, TCP, HTTP та HTTPS використовують сокети Linux. Це не повна реалізація мережевого API ESP32.
 - **⚡ Швидка розробка у VS Code:** Миттєва збірка та відлагодження інтерфейсу без очікування прошивки мікроконтролера.
+
+### Приклад для ПК
+
+Стартовий приклад базується на Perfect Devboard. Натисніть `Enter` на головному
+екрані, щоб відкрити меню файлів, музики, мап, ігор, читалки, Wi-Fi та налаштувань.
+Під час першого запуску програма створює `~/Pixeler`. Скопіюйте туди книжку
+`.txt`, трек `.mp3`, зображення `.png` чи скрипт `.lua`, щоб відкрити їх
+в емуляторі. Файловий сервер використовує порт `8080`.
 
 ### 📚 Інструкції для ПК
 

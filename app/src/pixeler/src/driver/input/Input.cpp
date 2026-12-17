@@ -31,20 +31,26 @@ namespace pixeler
 #endif  // TOUCHSCREEN_SUPPORT
   }
 
-  void Input::__update()
+  void Input::reset()
   {
     for (auto& entry : _buttons)
-    {
       entry.second.reset();
-      entry.second.__update();
-    }
 
 #ifdef TOUCHSCREEN_SUPPORT
     if (_touchscreen)
-    {
       _touchscreen->reset();
+#endif  // TOUCHSCREEN_SUPPORT
+  }
+
+  void Input::__update()
+  {
+    reset();
+    for (auto& entry : _buttons)
+      entry.second.__update();
+
+#ifdef TOUCHSCREEN_SUPPORT
+    if (_touchscreen)
       _touchscreen->__update();
-    }
 #endif  // TOUCHSCREEN_SUPPORT
   }
 

@@ -5,7 +5,6 @@
 #pragma once
 
 #include "IGps.h"
-#include "defines.h"
 
 namespace pixeler
 {
