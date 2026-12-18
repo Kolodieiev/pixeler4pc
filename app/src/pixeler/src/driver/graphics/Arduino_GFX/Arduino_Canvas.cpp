@@ -8,9 +8,14 @@
 
 #include "Arduino_Canvas.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "float.h"
 #include "font/glcdfont.h"
 #include "config/graphics_config.hpp"
+
+static constexpr int32_t MIN_PAIR_FILL_WIDTH{8};
 
 Arduino_Canvas::Arduino_Canvas(int16_t w, int16_t h)
     : MAX_X{static_cast<uint16_t>(w - 1)},
@@ -136,6 +141,36 @@ void Arduino_Canvas::writeFastHLine(int16_t x, int16_t y, int16_t w, uint16_t co
   writeFastHLineCore(x, y, w, color);
 }
 
+/**
+ * @brief Заповнює рядок парами RGB565 з вирівнюванням записів на 4 байти.
+ *
+ * @param[out] row Початок відрізка в буфері.
+ * @param width Кількість пікселів після обрізання.
+ * @param color Колір заливки.
+ */
+static inline void fillRowPairs(uint16_t* row, int32_t width, uint16_t color)
+{
+  const uint32_t pair = color | (uint32_t(color) << 16);
+  int32_t i = 0;
+  if (reinterpret_cast<uintptr_t>(row) & 2)
+    row[i++] = color;
+
+  for (; i + 7 < width; i += 8)
+  {
+    uint16_t* dst = row + i;
+    std::memcpy(dst, &pair, sizeof(pair));
+    std::memcpy(dst + 2, &pair, sizeof(pair));
+    std::memcpy(dst + 4, &pair, sizeof(pair));
+    std::memcpy(dst + 6, &pair, sizeof(pair));
+  }
+
+  for (; i + 1 < width; i += 2)
+    std::memcpy(row + i, &pair, sizeof(pair));
+
+  if (i < width)
+    row[i] = color;
+}
+
 void Arduino_Canvas::writeFastHLineCore(int16_t x, int16_t y, int16_t w, uint16_t color)
 {
   // log_i("writeFastHLineCore(x: %d, y: %d, w: %d)", x, y, w);
@@ -163,10 +198,14 @@ void Arduino_Canvas::writeFastHLineCore(int16_t x, int16_t y, int16_t w, uint16_
         }  // Clip right
 
         uint16_t* fb = _framebuffer + ((int32_t)y * WIDTH) + x;
-        while (w--)
+        if (w >= MIN_PAIR_FILL_WIDTH)
         {
-          *(fb++) = color;
+          fillRowPairs(fb, w, color);
+          return;
         }
+
+        for (int32_t i = 0; i < w; ++i)
+          fb[i] = color;
       }
     }
   }
@@ -174,18 +213,41 @@ void Arduino_Canvas::writeFastHLineCore(int16_t x, int16_t y, int16_t w, uint16_
 
 void Arduino_Canvas::writeFillRectPreclipped(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color)
 {
-  // log_i("writeFillRectPreclipped(x: %d, y: %d, w: %d, h: %d)", x, y, w, h);
-  uint16_t* row = _framebuffer;
-  row += y * WIDTH;
-  row += x;
-  for (int j = 0; j < h; j++)
+  uint16_t* start = _framebuffer + y * WIDTH + x;
+  if (w < MIN_PAIR_FILL_WIDTH)
   {
-    for (int i = 0; i < w; i++)
+    if (h == 1)
     {
-      row[i] = color;
+      for (int32_t i = 0; i < w; ++i)
+        start[i] = color;
+
+      return;
     }
-    row += WIDTH;
+
+    if (h == 2)
+    {
+      uint16_t* second_row = start + WIDTH;
+      for (int32_t i = 0; i < w; ++i)
+      {
+        start[i] = color;
+        second_row[i] = color;
+      }
+
+      return;
+    }
+
+    for (int32_t j = 0; j < h; ++j)
+    {
+      uint16_t* row = start + j * WIDTH;
+      for (int32_t i = 0; i < w; ++i)
+        row[i] = color;
+    }
+
+    return;
   }
+
+  for (int32_t j = 0; j < h; ++j)
+    fillRowPairs(start + j * WIDTH, w, color);
 }
 
 void Arduino_Canvas::draw16bitRGBBitmap(int16_t x, int16_t y, const uint16_t* bitmap, int16_t w, int16_t h)
@@ -203,7 +265,9 @@ void Arduino_Canvas::draw16bitRGBBitmap(int16_t x, int16_t y, const uint16_t* bi
 
 void Arduino_Canvas::writeSlashLine(int16_t x0, int16_t y0, int16_t x1, int16_t y1, uint16_t color)
 {
-  bool steep = _diff(y1, y0) > _diff(x1, x0);
+  const bool inside = _ordered_in_range(x0, 0, MAX_X) && _ordered_in_range(x1, 0, MAX_X) &&
+                      _ordered_in_range(y0, 0, MAX_Y) && _ordered_in_range(y1, 0, MAX_Y);
+  const bool steep = _diff(y1, y0) > _diff(x1, x0);
   if (steep)
   {
     _swap_int16_t(x0, y0);
@@ -216,21 +280,37 @@ void Arduino_Canvas::writeSlashLine(int16_t x0, int16_t y0, int16_t x1, int16_t 
     _swap_int16_t(y0, y1);
   }
 
-  int16_t dx = x1 - x0;
-  int16_t dy = _diff(y1, y0);
-  int16_t err = dx >> 1;
-  int16_t step = (y0 < y1) ? 1 : -1;
+  const int32_t dx = x1 - x0;
+  const int32_t dy = _diff(y1, y0);
+  int32_t err = dx >> 1;
+  const int32_t step = (y0 < y1) ? 1 : -1;
 
-  for (; x0 <= x1; x0++)
+  if (inside)
+  {
+    const int32_t major_step = steep ? WIDTH : 1;
+    const int32_t minor_step = step * (steep ? 1 : WIDTH);
+    int32_t offset = steep ? x0 * WIDTH + y0 : y0 * WIDTH + x0;
+    for (int32_t i = 0; i <= dx; ++i)
+    {
+      _framebuffer[offset] = color;
+      offset += major_step;
+      err -= dy;
+      if (err < 0)
+      {
+        err += dx;
+        offset += minor_step;
+      }
+    }
+    return;
+  }
+
+  for (int32_t x = x0; x <= x1; ++x)
   {
     if (steep)
-    {
-      writePixel(y0, x0, color);
-    }
+      writePixel(y0, x, color);
     else
-    {
-      writePixel(x0, y0, color);
-    }
+      writePixel(x, y0, color);
+
     err -= dy;
     if (err < 0)
     {
@@ -276,43 +356,37 @@ void Arduino_Canvas::draw16bitRGBBitmapWithTranColor(int16_t x, int16_t y, const
       w += x;
       x = 0;
     }
-    uint16_t* row = _framebuffer;
-    row += y * _width;
-    row += x;
-    int16_t i;
-    int16_t wi;
-    uint16_t p;
-    while (h--)
+    uint16_t* row = _framebuffer + y * _width + x;
+    while (h > 0)
     {
-      i = 0;
-      wi = w;
-      while (wi >= 4)
+      int32_t i = 0;
+      for (; i + 3 < w; i += 4, bitmap += 4)
       {
-        uint32_t b32 = *((uint32_t*)bitmap);
-        p = (b32 & 0xffff);
-        if (p != transparent_color)
-        {
-          row[i] = p;
-        }
-        ++i;
-        p = (b32 & 0xffff0000) >> 16;
-        if (p != transparent_color)
-        {
-          row[i] = p;
-        }
-        ++i;
-        wi -= 2;
-        bitmap += 2;
+        const uint16_t p0 = bitmap[0];
+        const uint16_t p1 = bitmap[1];
+        const uint16_t p2 = bitmap[2];
+        const uint16_t p3 = bitmap[3];
+
+        if (p0 != transparent_color)
+          row[i] = p0;
+        if (p1 != transparent_color)
+          row[i + 1] = p1;
+        if (p2 != transparent_color)
+          row[i + 2] = p2;
+        if (p3 != transparent_color)
+          row[i + 3] = p3;
       }
-      while (i < w)
+
+      for (; i < w; ++i)
       {
-        p = *bitmap++;
-        if (p != transparent_color)
-        {
-          row[i] = p;
-        }
-        ++i;
+        const uint16_t pixel = *bitmap++;
+        if (pixel != transparent_color)
+          row[i] = pixel;
       }
+
+      if (--h == 0)
+        break;
+
       bitmap += x_skip;
       row += _width;
     }
@@ -378,12 +452,12 @@ void Arduino_Canvas::drawChar(int16_t x, int16_t y, unsigned char c, uint16_t co
       for (int8_t i = 0; i < 5; ++i, ++curX)  // Char bitmap = 5 columns
       {
         uint8_t line = (*(const unsigned char*)(&font[c * 5 + i]));
-        if (curX <= _max_text_x)
+        if (curX >= _min_text_x && curX <= _max_text_x)
         {
           curY = y;
           for (int8_t j = 0; j < 8; ++j, ++curY, line >>= 1)
           {
-            if (curY <= _max_text_y)
+            if (curY >= _min_text_y && curY <= _max_text_y)
             {
               if (line & 1)
               {
@@ -494,6 +568,26 @@ uint8_t Arduino_Canvas::nextTextByte(const char*& text, const char* end) const
   return byte;
 }
 
+/**
+ * @brief Визначає кількість байтів продовження за початковим байтом UTF-8.
+ *
+ * @param byte Початковий байт від 0xC0.
+ * @return Кількість наступних байтів послідовності.
+ */
+static inline uint8_t utf8ContinuationCount(uint8_t byte)
+{
+  if (byte < 0xe0)
+    return 1;
+
+  if (byte < 0xf0)
+    return 2;
+
+  if (byte < 0xf8)
+    return 3;
+
+  return byte < 0xfc ? 4 : 5;
+}
+
 bool Arduino_Canvas::loadGlyph(uint8_t c)
 {
   if (u8g2Font)
@@ -504,30 +598,10 @@ bool Arduino_Canvas::loadGlyph(uint8_t c)
     {
       if (_utf8_state == 0)
       {
-        if (c >= 0xfc) /* 6 byte sequence */
+        if (c >= 0xc0)
         {
-          _utf8_state = 5;
-          c &= 1;
-        }
-        else if (c >= 0xf8)
-        {
-          _utf8_state = 4;
-          c &= 3;
-        }
-        else if (c >= 0xf0)
-        {
-          _utf8_state = 3;
-          c &= 7;
-        }
-        else if (c >= 0xe0)
-        {
-          _utf8_state = 2;
-          c &= 15;
-        }
-        else if (c >= 0xc0)
-        {
-          _utf8_state = 1;
-          c &= 0x01f;
+          _utf8_state = utf8ContinuationCount(c);
+          c &= 0x3f >> _utf8_state;
         }
         _encoding = c;
       }
@@ -567,14 +641,16 @@ bool Arduino_Canvas::loadGlyph(uint8_t c)
 
           for (;;)
           {
-            if (*(font + 1) == 0)
+            const uint8_t glyph_size = font[1];
+            if (!glyph_size)
               break;
-            if (*(font) == _encoding)
+
+            if (font[0] == _encoding)
             {
               glyph_data = font + 2; /* skip encoding and glyph size */
               break;
             }
-            font += *(font + 1);
+            font += glyph_size;
           }
         }
         else
@@ -603,7 +679,7 @@ bool Arduino_Canvas::loadGlyph(uint8_t c)
               glyph_data = font + 3; /* skip encoding and glyph size */
               break;
             }
-            font += *(font + 2);
+            font += font[2];
           }
         }
 
@@ -772,10 +848,11 @@ uint32_t Arduino_Canvas::drawCircularText(const char* str, uint16_t radius, int1
     const int32_t top = std::max(int32_t(_min_text_y), int32_t(ceilf(gy - dy)));
     const int32_t bottom = std::min(int32_t(_max_text_y), int32_t(floorf(gy + dy)));
     for (int32_t y = top; y <= bottom; ++y)
-      for (int32_t x = left; x <= right; ++x)
+    {
+      float u = (left - gx) * c + (y - gy) * s + w * 0.5f;
+      float v = (y - gy) * c - (left - gx) * s + h * 0.5f;
+      for (int32_t x = left; x <= right; ++x, u += c, v -= s)
       {
-        const float u = (x - gx) * c + (y - gy) * s + w * 0.5f;
-        const float v = (y - gy) * c - (x - gx) * s + h * 0.5f;
         if (u < 0 || u >= w || v < 0 || v >= h)
           continue;
 
@@ -783,6 +860,7 @@ uint32_t Arduino_Canvas::drawCircularText(const char* str, uint16_t radius, int1
         if (mask[bit >> 3] & (1 << (bit & 7)))
           writePixel(x, y, textcolor);
       }
+    }
   }
   if (mask != local_mask)
     free(mask);
@@ -1065,8 +1143,9 @@ void Arduino_Canvas::getTextBounds(const char* str, int16_t x, int16_t y, int16_
   int16_t minx = _max_text_x, miny = _max_text_y, maxx = _min_text_x, maxy = _min_text_y;
   int16_t curr_x = x, curr_y = y;
 
-  while ((c = u8g2Font ? nextTextByte(str) : *str++))
+  while (*str)
   {
+    c = u8g2Font ? nextTextByte(str) : *str++;
     if (u8g2Font)
     {
       _u8g2_decode_ptr = 0;
@@ -1075,30 +1154,10 @@ void Arduino_Canvas::getTextBounds(const char* str, int16_t x, int16_t y, int16_
       {
         if (_utf8_state == 0)
         {
-          if (c >= 0xfc) /* 6 byte sequence */
+          if (c >= 0xc0)
           {
-            _utf8_state = 5;
-            c &= 1;
-          }
-          else if (c >= 0xf8)
-          {
-            _utf8_state = 4;
-            c &= 3;
-          }
-          else if (c >= 0xf0)
-          {
-            _utf8_state = 3;
-            c &= 7;
-          }
-          else if (c >= 0xe0)
-          {
-            _utf8_state = 2;
-            c &= 15;
-          }
-          else if (c >= 0xc0)
-          {
-            _utf8_state = 1;
-            c &= 0x01f;
+            _utf8_state = utf8ContinuationCount(c);
+            c &= 0x3f >> _utf8_state;
           }
           _encoding = c;
         }
@@ -1143,13 +1202,16 @@ void Arduino_Canvas::getTextBounds(const char* str, int16_t x, int16_t y, int16_
 
             for (;;)
             {
-              if ((*(const unsigned char*)(font + 1)) == 0)
+              const uint8_t glyph_size = font[1];
+              if (!glyph_size)
                 break;
-              if ((*(const unsigned char*)(font)) == _encoding)
+
+              if (font[0] == _encoding)
               {
                 glyph_data = font + 2; /* skip encoding and glyph size */
+                break;
               }
-              font += (*(const unsigned char*)(font + 1));
+              font += glyph_size;
             }
           }
           else
@@ -1178,7 +1240,7 @@ void Arduino_Canvas::getTextBounds(const char* str, int16_t x, int16_t y, int16_
                 glyph_data = font + 3; /* skip encoding and glyph size */
                 break;
               }
-              font += (*(const unsigned char*)(font + 2));
+              font += font[2];
             }
           }
 
@@ -1299,54 +1361,32 @@ void Arduino_Canvas::setFont(const uint8_t* font)
 {
   u8g2Font = font;
 
+  if (!font)
+    return;
+
   // extract from u8g2_read_font_info()
   /* offset 0 */
-  _u8g2_glyph_cnt = (*(const unsigned char*)(font));
-  // uint8_t bbx_mode = pgm_read_byte(font + 1);
-  _u8g2_bits_per_0 = (*(const unsigned char*)(font + 2));
-  _u8g2_bits_per_1 = (*(const unsigned char*)(font + 3));
-  // log_d("_u8g2_glyph_cnt: %d, bbx_mode: %d, _u8g2_bits_per_0: %d, _u8g2_bits_per_1: %d",
-  //       _u8g2_glyph_cnt,
-  //       bbx_mode,
-  //       _u8g2_bits_per_0,
-  //       _u8g2_bits_per_1);
+  _u8g2_glyph_cnt = font[0];
+  // uint8_t bbx_mode = font[1];
+  _u8g2_bits_per_0 = font[2];
+  _u8g2_bits_per_1 = font[3];
 
   /* offset 4 */
-  _u8g2_bits_per_char_width = (*(const unsigned char*)(font + 4));
-  _u8g2_bits_per_char_height = (*(const unsigned char*)(font + 5));
-  _u8g2_bits_per_char_x = (*(const unsigned char*)(font + 6));
-  _u8g2_bits_per_char_y = (*(const unsigned char*)(font + 7));
-  _u8g2_bits_per_delta_x = (*(const unsigned char*)(font + 8));
-  // log_d("_u8g2_bits_per_char_width: %d, _u8g2_bits_per_char_height: %d, _u8g2_bits_per_char_x: %d, _u8g2_bits_per_char_y: %d, _u8g2_bits_per_delta_x: %d",
-  //       _u8g2_bits_per_char_width,
-  //       _u8g2_bits_per_char_height,
-  //       _u8g2_bits_per_char_x,
-  //       _u8g2_bits_per_char_y,
-  //       _u8g2_bits_per_delta_x);
+  _u8g2_bits_per_char_width = font[4];
+  _u8g2_bits_per_char_height = font[5];
+  _u8g2_bits_per_char_x = font[6];
+  _u8g2_bits_per_char_y = font[7];
+  _u8g2_bits_per_delta_x = font[8];
 
   /* offset 9 */
-  _u8g2_max_char_width = (*(const unsigned char*)(font + 9));
-  _u8g2_max_char_height = (*(const unsigned char*)(font + 10));
-  // int8_t x_offset = pgm_read_byte(font + 11);
-  // int8_t y_offset = pgm_read_byte(font + 12);
-  // log_d("_u8g2_max_char_width: %d, _u8g2_max_char_height: %d, x_offset: %d, y_offset: %d",
-  //       _u8g2_max_char_width, _u8g2_max_char_height, x_offset, y_offset);
-
-  /* offset 13 */
-  // int8_t ascent_A = pgm_read_byte(font + 13);
-  // int8_t descent_g = pgm_read_byte(font + 14);
-  // int8_t ascent_para = pgm_read_byte(font + 15);
-  // int8_t descent_para = pgm_read_byte(font + 16);
-  // log_d("ascent_A: %d, descent_g: %d, ascent_para: %d, descent_para: %d",
-  //       ascent_A, descent_g, ascent_para, descent_para);
+  _u8g2_max_char_width = font[9];
+  _u8g2_max_char_height = font[10];
 
   /* offset 17 */
   _u8g2_start_pos_upper_A = u8g2_font_get_word(font, 17);
   _u8g2_start_pos_lower_a = u8g2_font_get_word(font, 19);
   _u8g2_start_pos_unicode = u8g2_font_get_word(font, 21);
-  _u8g2_first_char = (*(const unsigned char*)(font + 23));
-  // log_d("_u8g2_start_pos_upper_A: %d, _u8g2_start_pos_lower_a: %d, _u8g2_start_pos_unicode: %d, _u8g2_first_char: %d",
-  //       _u8g2_start_pos_upper_A, _u8g2_start_pos_lower_a, _u8g2_start_pos_unicode, _u8g2_first_char);
+  _u8g2_first_char = font[23];
 }
 
 void Arduino_Canvas::fillEllipse(int16_t x, int16_t y, int16_t rx, int16_t ry, uint16_t color)
@@ -1445,13 +1485,39 @@ void Arduino_Canvas::u8g2_font_decode_len(uint8_t len, uint8_t is_foreground, ui
   /* current is either equal to cnt or equal to rem */
 
   /* target position on the screen */
-  uint16_t x, y;
+  int16_t x, y;
 
   cnt = len;
 
   /* get the local position */
   uint8_t lx = _u8g2_dx;
   uint8_t ly = _u8g2_dy;
+
+  if (!is_foreground && bg == color)
+  {
+    uint32_t next_x = lx + len;
+    while (next_x >= _u8g2_char_width)
+    {
+      next_x -= _u8g2_char_width;
+      ++ly;
+    }
+
+    _u8g2_dx = next_x;
+    _u8g2_dy = ly;
+    return;
+  }
+
+  const uint16_t run_color = is_foreground ? color : bg;
+  const auto draw_run = [this, run_color](int16_t x, int16_t y, int16_t w, int16_t h)
+  {
+    if (!w)
+      return;
+
+    if (w > 0 && x >= 0 && y >= 0 && x + w <= _width && y + h <= _height)
+      writeFillRectPreclipped(x, y, w, h, run_color);
+    else
+      writeFillRect(x, y, w, h, run_color);
+  };
 
   int16_t curW;
   for (;;)
@@ -1476,21 +1542,21 @@ void Arduino_Canvas::u8g2_font_decode_len(uint8_t len, uint8_t is_foreground, ui
       y = _u8g2_target_y + ly;
 
       /* draw foreground and background (if required) */
-      if ((x <= _max_text_x) && (y <= _max_text_y))
+      if ((x <= _max_text_x) && (y <= _max_text_y) && (y >= _min_text_y))
       {
         curW = current;
         if ((x + curW - 1) > _max_text_x)
         {
           curW = _max_text_x - x + 1;
         }
-        if (is_foreground)
+        if (x < _min_text_x)
         {
-          writeFillRect(x, y, curW, 1, color);
+          // Clip left margin, i.e. characters partially to the left of
+          // edge of the text bound
+          curW = std::max(0, (curW - (_min_text_x - x)));
+          x = _min_text_x;
         }
-        else if (bg != color)
-        {
-          writeFillRect(x, y, curW, 1, bg);
-        }
+        draw_run(x, y, curW, 1);
       }
     }
     else
@@ -1500,21 +1566,21 @@ void Arduino_Canvas::u8g2_font_decode_len(uint8_t len, uint8_t is_foreground, ui
       y = _u8g2_target_y + (ly * textsize_y);
 
       /* draw foreground and background (if required) */
-      if (((x + textsize_x - 1) <= _max_text_x) && ((y + textsize_y - 1) <= _max_text_y))
+      if (((x + textsize_x - 1) <= _max_text_x) && ((y + textsize_y - 1) <= _max_text_y) && (y + textsize_y - 1) >= _min_text_y)
       {
         curW = current * textsize_x;
         while ((x + curW - 1) > _max_text_x)
         {
           curW -= textsize_x;
         }
-        if (is_foreground)
+        if (x < _min_text_x)
         {
-          writeFillRect(x, y, curW - text_pixel_margin, textsize_y - text_pixel_margin, color);
+          // Clip left margin, i.e. characters partially to the left of
+          // edge of the text bound
+          curW = std::max(0, (curW - (_min_text_x - x)));
+          x = _min_text_x;
         }
-        else if (bg != color)
-        {
-          writeFillRect(x, y, curW - text_pixel_margin, textsize_y - text_pixel_margin, bg);
-        }
+        draw_run(x, y, curW - text_pixel_margin, textsize_y - text_pixel_margin);
       }
     }
 
@@ -1570,41 +1636,20 @@ void Arduino_Canvas::drawBitmapToFramebuffer(const uint16_t* from_bitmap,
     x = 0;
   }
 
-  uint16_t* row = framebuffer;
-  row += y * framebuffer_w;  // shift framebuffer to y offset
-  row += x;                  // shift framebuffer to x offset
-  if (((framebuffer_w & 1) == 0) && ((x_skip & 1) == 0) && ((bitmap_w & 1) == 0))
-  {
-    uint32_t* row2 = (uint32_t*)row;
-    uint32_t* from_bitmap2 = (uint32_t*)from_bitmap;
-    int16_t framebuffer_w2 = framebuffer_w >> 1;
-    int16_t xskip2 = x_skip >> 1;
-    int16_t w2 = bitmap_w >> 1;
+  if (bitmap_w <= 0 || bitmap_h <= 0)
+    return;
 
-    int16_t j = bitmap_h;
-    while (j--)
-    {
-      for (int16_t i = 0; i < w2; ++i)
-      {
-        row2[i] = *from_bitmap2++;
-      }
-      from_bitmap2 += xskip2;
-      row2 += framebuffer_w2;
-    }
-  }
-  else
+  uint16_t* row = framebuffer + y * framebuffer_w + x;
+  const size_t row_bytes = static_cast<size_t>(bitmap_w) * sizeof(uint16_t);
+  if (!x_skip && bitmap_w == framebuffer_w)
   {
-    int16_t j = bitmap_h;
-    while (j--)
-    {
-      for (int i = 0; i < bitmap_w; ++i)
-      {
-        row[i] = *from_bitmap++;
-      }
-      from_bitmap += x_skip;
-      row += framebuffer_w;
-    }
+    std::memcpy(row, from_bitmap, row_bytes * bitmap_h);
+    return;
   }
+
+  const int32_t src_stride = bitmap_w + x_skip;
+  for (int32_t j = 0; j < bitmap_h; ++j)
+    std::memcpy(row + j * framebuffer_w, from_bitmap + j * src_stride, row_bytes);
 }
 
 void Arduino_Canvas::drawBitmapToFramebufferRotate1(
@@ -1900,12 +1945,12 @@ void Arduino_Canvas::writeEllipseHelper(int32_t x, int32_t y, int32_t rx, int32_
   }
   if (ry == 0)
   {
-    writeFastHLine(x - rx, y, (ry << 2) + 1, color);
+    writeFastHLine(x - rx, y, (rx << 1) + 1, color);
     return;
   }
   if (rx == 0)
   {
-    writeFastVLine(x, y - ry, (rx << 2) + 1, color);
+    writeFastVLine(x, y - ry, (ry << 1) + 1, color);
     return;
   }
 
@@ -1978,12 +2023,12 @@ void Arduino_Canvas::writeFillEllipseHelper(int32_t x, int32_t y, int32_t rx, in
   }
   if (ry == 0)
   {
-    writeFastHLine(x - rx, y, (ry << 2) + 1, color);
+    writeFastHLine(x - rx, y, (rx << 1) + 1, color);
     return;
   }
   if (rx == 0)
   {
-    writeFastVLine(x, y - ry, (rx << 2) + 1, color);
+    writeFastVLine(x, y - ry, (ry << 1) + 1, color);
     return;
   }
 
@@ -2039,31 +2084,29 @@ void Arduino_Canvas::writeFillEllipseHelper(int32_t x, int32_t y, int32_t rx, in
 void Arduino_Canvas::drawArc(int16_t x, int16_t y, int16_t r1, int16_t r2, float start, float end, uint16_t color)
 {
   if (r1 < r2)
-  {
     _swap_int16_t(r1, r2);
-  }
+
   if (r1 < 1)
-  {
     r1 = 1;
-  }
+
   if (r2 < 1)
-  {
     r2 = 1;
-  }
+
   bool equal = fabsf(start - end) < FLT_EPSILON;
-  start = fmodf(start, 360);
-  end = fmodf(end, 360);
-  if (start < 0)
-    start += 360.0;
-  if (end < 0)
-    end += 360.0;
+  start = fmodf(start, 360.0f);
+  end = fmodf(end, 360.0f);
+
+  if (start < 0.0f)
+    start += 360.0f;
+  if (end < 0.0f)
+    end += 360.0f;
 
   writeFillArcHelper(x, y, r1, r2, start, start, color);
   writeFillArcHelper(x, y, r1, r2, end, end, color);
-  if (!equal && (fabsf(start - end) <= 0.0001))
+  if (!equal && (fabsf(start - end) <= 0.0001f))
   {
-    start = .0;
-    end = 360.0;
+    start = 0.0f;
+    end = 360.0f;
   }
   writeFillArcHelper(x, y, r1, r1, start, end, color);
   writeFillArcHelper(x, y, r2, r2, start, end, color);
@@ -2072,28 +2115,25 @@ void Arduino_Canvas::drawArc(int16_t x, int16_t y, int16_t r1, int16_t r2, float
 void Arduino_Canvas::fillArc(int16_t x, int16_t y, int16_t r1, int16_t r2, float start, float end, uint16_t color)
 {
   if (r1 < r2)
-  {
     _swap_int16_t(r1, r2);
-  }
+
   if (r1 < 1)
-  {
     r1 = 1;
-  }
+
   if (r2 < 1)
-  {
     r2 = 1;
-  }
+
   bool equal = fabsf(start - end) < FLT_EPSILON;
-  start = fmodf(start, 360);
-  end = fmodf(end, 360);
-  if (start < 0)
-    start += 360.0;
-  if (end < 0)
-    end += 360.0;
-  if (!equal && (fabsf(start - end) <= 0.0001))
+  start = fmodf(start, 360.0f);
+  end = fmodf(end, 360.0f);
+  if (start < 0.0f)
+    start += 360.0f;
+  if (end < 0.0f)
+    end += 360.0f;
+  if (!equal && (fabsf(start - end) <= 0.0001f))
   {
-    start = .0;
-    end = 360.0;
+    start = 0.0f;
+    end = 360.0f;
   }
 
   writeFillArcHelper(x, y, r1, r2, start, end, color);
@@ -2101,29 +2141,27 @@ void Arduino_Canvas::fillArc(int16_t x, int16_t y, int16_t r1, int16_t r2, float
 
 void Arduino_Canvas::writeFillArcHelper(int16_t cx, int16_t cy, int16_t oradius, int16_t iradius, float start, float end, uint16_t color)
 {
-  if ((start == 90.0) || (start == 180.0) || (start == 270.0) || (start == 360.0))
-  {
-    start -= 0.1;
-  }
+  if ((start == 90.0f) || (start == 180.0f) || (start == 270.0f) || (start == 360.0f))
+    start -= 0.1f;
 
-  if ((end == 90.0) || (end == 180.0) || (end == 270.0) || (end == 360.0))
-  {
-    end -= 0.1;
-  }
+  if ((end == 90.0f) || (end == 180.0f) || (end == 270.0f) || (end == 360.0f))
+    end -= 0.1f;
 
-  float s_cos = (cos(start * DEGTORAD));
-  float e_cos = (cos(end * DEGTORAD));
-  float sslope = s_cos / (sin(start * DEGTORAD));
-  float eslope = e_cos / (sin(end * DEGTORAD));
-  float swidth = 0.5 / s_cos;
-  float ewidth = -0.5 / e_cos;
+  float s_rad = start * DEGTORAD;
+  float e_rad = end * DEGTORAD;
+  float s_cos = cosf(s_rad);
+  float e_cos = cosf(e_rad);
+  float sslope = s_cos / sinf(s_rad);
+  float eslope = e_cos / sinf(e_rad);
+  float swidth = 0.5f / s_cos;
+  float ewidth = -0.5f / e_cos;
   --iradius;
   int32_t ir2 = iradius * iradius + iradius;
   int32_t or2 = oradius * oradius + oradius;
 
-  bool start180 = !(start < 180.0);
-  bool end180 = end < 180.0;
-  bool reversed = start + 180.0 < end || (end < start && start < end + 180.0);
+  bool start180 = !(start < 180.0f);
+  bool end180 = end < 180.0f;
+  bool reversed = start + 180.0f < end || (end < start && start < end + 180.0f);
 
   int32_t xs = -oradius;
   int32_t y = -oradius;

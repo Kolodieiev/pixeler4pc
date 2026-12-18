@@ -1,6 +1,8 @@
 #include "DisplayWrapper.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "manager/res/BmpLoader.h"
 
@@ -39,16 +41,14 @@ namespace pixeler
   void DisplayWrapper::setTextBound(int16_t x, int16_t y, int16_t w, int16_t h)
   {
 #ifdef GRAPHICS_ENABLED
-    _is_buff_changed = true;
-    return _canvas->setTextBound(x, y, w, h);
+    _canvas->setTextBound(x, y, w, h);
 #endif  // #ifdef GRAPHICS_ENABLED
   }
 
   void DisplayWrapper::resetTextBound()
   {
 #ifdef GRAPHICS_ENABLED
-    _is_buff_changed = true;
-    return _canvas->resetTextBound();
+    _canvas->resetTextBound();
 #endif  // #ifdef GRAPHICS_ENABLED
   }
 
@@ -205,40 +205,52 @@ namespace pixeler
   {
 #ifdef GRAPHICS_ENABLED
 #ifndef DIRECT_DRAWING
-    const float rad = angle * (M_PI / 180.0f);
+    const int32_t left = std::max(0, -x);
+    const int32_t top = std::max(0, -y);
+    const int32_t right = std::min<int32_t>(w, _canvas->width() - x);
+    const int32_t bottom = std::min<int32_t>(h, _canvas->height() - y);
+    if (left >= right || top >= bottom)
+      return;
+
+    const int32_t dst_left = x + left;
+    const int32_t visible_width = right - left;
+    const float rad = angle * (static_cast<float>(M_PI) / 180.0f);
     const float cos_a = cosf(rad);
     const float sin_a = sinf(rad);
+    const float rel_x0 = 0.5f - piv_x;
+    const float x0_cos = rel_x0 * cos_a + piv_x;
+    const float x0_sin = -rel_x0 * sin_a + piv_y;
 
-    uint16_t* rotated = static_cast<uint16_t*>(ps_malloc(w * h * sizeof(uint16_t)));
-    if (!rotated)
-    {
-      log_e("Memory allocation failed");
-      esp_restart();
-    }
-
-    for (int i = 0; i < w * h; i++)
-      rotated[i] = COLOR_TRANSPARENT;
-
-    for (int16_t dst_y = 0; dst_y < h; dst_y++)
+    uint16_t* frame = _canvas->getFramebuffer();
+    for (int32_t dst_y = top; dst_y < bottom; ++dst_y)
     {
       const float rel_y = static_cast<float>(dst_y) - piv_y + 0.5f;
-      const float y_cos = rel_y * cos_a;
-      const float y_sin = rel_y * sin_a;
-
-      for (int16_t dst_x = 0; dst_x < w; dst_x++)
+      float src_x_f = x0_cos + rel_y * sin_a;
+      float src_y_f = x0_sin + rel_y * cos_a;
+      uint16_t* dst_row = frame + (y + dst_y) * _canvas->width() + dst_left;
+      // Preserve the original rounding when the left edge is clipped.
+      for (int32_t i = 0; i < left; ++i)
       {
-        const float rel_x = static_cast<float>(dst_x) - piv_x + 0.5f;
+        src_x_f += cos_a;
+        src_y_f -= sin_a;
+      }
 
-        const int16_t src_x = static_cast<int16_t>(rel_x * cos_a + y_sin + piv_x);
-        const int16_t src_y = static_cast<int16_t>(-rel_x * sin_a + y_cos + piv_y);
+      for (int32_t dst_x = 0; dst_x < visible_width; ++dst_x, src_x_f += cos_a, src_y_f -= sin_a)
+      {
+        const int32_t src_x = static_cast<int32_t>(src_x_f);
+        const int32_t src_y = static_cast<int32_t>(src_y_f);
+        if (uint32_t(src_x) >= uint32_t(w) || uint32_t(src_y) >= uint32_t(h))
+          continue;
 
-        if (src_x >= 0 && src_x < w && src_y >= 0 && src_y < h)
-          rotated[dst_y * w + dst_x] = bitmap[src_y * w + src_x];
+        const uint16_t pixel = bitmap[src_y * w + src_x];
+        if (pixel == COLOR_TRANSPARENT)
+          continue;
+
+        dst_row[dst_x] = pixel;
       }
     }
 
-    _canvas->draw16bitRGBBitmapWithTranColor(x, y, rotated, COLOR_TRANSPARENT, w, h);
-    delete[] rotated;
+    _is_buff_changed = true;
 #endif  // #ifndef DIRECT_DRAWING
 #endif  // #ifdef GRAPHICS_ENABLED
   }
@@ -271,7 +283,26 @@ namespace pixeler
 #ifdef GRAPHICS_ENABLED
 #ifndef DIRECT_DRAWING
     side_len = std::min<uint16_t>(side_len, std::min(UI_WIDTH, UI_HEIGHT));
-    uint16_t* display_buff = static_cast<uint16_t*>(_canvas->getFramebuffer());
+    uint16_t* display_buff = _canvas->getFramebuffer();
+    const uint16_t canvas_w = _canvas->width();
+    const uint16_t canvas_h = _canvas->height();
+
+    if (angle == ROTATE_ANGLE_180 && 2 * x + side_len == canvas_w && 2 * y + side_len == canvas_h)
+    {
+      for (int32_t row = 0; row < (side_len + 1) / 2; ++row)
+      {
+        const int32_t opposite = side_len - 1 - row;
+        uint16_t* first = display_buff + (y + row) * canvas_w + x;
+        uint16_t* last = display_buff + (y + opposite) * canvas_w + x + side_len;
+        const int32_t count = row == opposite ? side_len / 2 : side_len;
+        for (int32_t i = 0; i < count; ++i)
+          std::swap(first[i], *--last);
+      }
+
+      _is_buff_changed = true;
+      return;
+    }
+
     const size_t square_img_size = side_len * side_len * sizeof(uint16_t);
 
     uint16_t* square_img = static_cast<uint16_t*>(ps_malloc(square_img_size));
@@ -281,20 +312,12 @@ namespace pixeler
       esp_restart();
     }
 
-    const uint16_t canvas_w = _canvas->width();
-    const uint16_t canvas_h = _canvas->height();
-
     for (uint16_t row = 0; row < side_len; row++)
     {
       uint16_t* src_row_ptr = &display_buff[(y + row) * canvas_w + x];
       uint16_t* dst_row_ptr = &square_img[row * side_len];
       memcpy(dst_row_ptr, src_row_ptr, side_len * sizeof(uint16_t));
     }
-
-#if CONFIG_IDF_TARGET_ESP32P4
-    const bool old_ppa_state = _canvas.isPPAEnabled();
-    _canvas.setPPA(side_len * side_len > PPA_IMG_SIZE_TRIGG);
-#endif  // #if CONFIG_IDF_TARGET_ESP32P4
 
     switch (angle)
     {
@@ -309,11 +332,8 @@ namespace pixeler
         break;
     }
 
-#if CONFIG_IDF_TARGET_ESP32P4
-    _display.setPPA(old_ppa_state);
-#endif  // #if CONFIG_IDF_TARGET_ESP32P4
-
     free(square_img);
+    _is_buff_changed = true;
 #endif  // #ifdef DIRECT_DRAWING
 #endif  // #ifdef GRAPHICS_ENABLED
   }
