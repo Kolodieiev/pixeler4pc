@@ -4,8 +4,6 @@
  */
 #pragma once
 
-#include "defines.h"
-
 #if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32P4) || defined(__linux__)
 
 #include <vector>
@@ -309,7 +307,8 @@ namespace pixeler
      * @param layers Маска видимих шарів.
      * @return Зсув і ознака повторного використання буфера.
      */
-    TerrainReuse prepareTerrainReuse(uint32_t center_x, uint32_t center_y, uint32_t display_scale, uint32_t map_revision, uint8_t zoom, uint16_t layers);
+    TerrainReuse prepareTerrainReuse(uint32_t center_x, uint32_t center_y, uint32_t display_scale,
+                                     uint32_t map_revision, uint8_t zoom, uint16_t layers);
     /**
      * @brief Готує повторне використання кешу підписів у новому viewport.
      *
@@ -321,7 +320,8 @@ namespace pixeler
      * @param layers Маска видимих шарів.
      * @return Стан повторного використання та зсув підписів.
      */
-    LabelCacheState prepareLabelCache(const LabelCacheView& view, uint32_t center_x, uint32_t center_y, uint32_t map_revision, uint8_t zoom, uint16_t layers);
+    LabelCacheState prepareLabelCache(const LabelCacheView& view, uint32_t center_x, uint32_t center_y,
+                                      uint32_t map_revision, uint8_t zoom, uint16_t layers);
     /**
      * @brief Зберігає параметри зібраного кешу підписів.
      *
@@ -335,7 +335,8 @@ namespace pixeler
      * @param min_y Перший рядок тайлів.
      * @param max_y Останній рядок тайлів.
      */
-    void finishLabelCache(uint32_t center_x, uint32_t center_y, uint32_t map_revision, uint8_t zoom, uint16_t layers, int32_t min_x, int32_t max_x, int32_t min_y, int32_t max_y);
+    void finishLabelCache(uint32_t center_x, uint32_t center_y, uint32_t map_revision, uint8_t zoom, uint16_t layers,
+                          int32_t min_x, int32_t max_x, int32_t min_y, int32_t max_y);
     /**
      * @brief Зберігає намальований terrain-буфер для наступного кадру.
      *

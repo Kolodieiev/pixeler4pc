@@ -4,8 +4,6 @@
  */
 #pragma once
 
-#include "defines.h"
-
 #if defined(CONFIG_IDF_TARGET_ESP32S3) || defined(CONFIG_IDF_TARGET_ESP32P4) || defined(__linux__)
 
 #include <stddef.h>

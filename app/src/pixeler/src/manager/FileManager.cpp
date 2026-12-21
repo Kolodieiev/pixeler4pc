@@ -307,8 +307,10 @@ namespace pixeler
     }
 
     MutexGuard lock(_ACCESS_MUTEX);
-    return _card_state == CardState::READY &&
-           renameat2(AT_FDCWD, source.c_str(), AT_FDCWD, destination.c_str(), replace ? 0 : RENAME_NOREPLACE) == 0;
+    if (_card_state != CardState::READY)
+      return false;
+
+    return renameat2(AT_FDCWD, source.c_str(), AT_FDCWD, destination.c_str(), replace ? 0 : RENAME_NOREPLACE) == 0;
   }
 
   size_t FileManager::readFile(const char* path, void* out_buffer, size_t len, int32_t seek_pos)

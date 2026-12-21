@@ -6,7 +6,7 @@
 #include "./fs_html.cpp"
 #include "manager/WiFiManager.h"
 
-static constexpr uint16_t SERVER_PORT{8080u};
+static constexpr uint16_t SERVER_PORT{80u};
 static constexpr size_t ITEMS_PER_PAGE{30u};
 static constexpr uint32_t SERVER_TASK_STACK{(1024u / 2u) * 20u};
 static constexpr uint32_t WATCHER_TASK_STACK{(1024u / 2u) * 5u};
@@ -948,10 +948,19 @@ namespace pixeler
 
   bool FileServer::finishUpload()
   {
-    const bool success = _fs.closeFile(_in_file) &&
-                         _fs.rename(_upload_temp_path.c_str(), _upload_target_path.c_str(), _upload_replace);
-    if (!success)
-      log_e("Не вдалося завершити завантаження: %s", _upload_temp_path.c_str());
+    if (!_fs.closeFile(_in_file))
+    {
+      log_e("Не вдалося завершити запис завантаженого файлу: %s", _upload_temp_path.c_str());
+      discardUpload();
+      return false;
+    }
+
+    bool success = true;
+    if (!_fs.rename(_upload_temp_path.c_str(), _upload_target_path.c_str(), _upload_replace))
+    {
+      log_e("Не вдалося перейменувати завантаження; файл збережено: %s", _upload_temp_path.c_str());
+      success = false;
+    }
 
     _upload_temp_path.clear();
     _upload_target_path.clear();

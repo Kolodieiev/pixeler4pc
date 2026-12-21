@@ -23,6 +23,34 @@ namespace pixeler
     SUPERSAW
   };
 
+  #pragma push_macro("DEFAULT")
+  #undef DEFAULT
+  /** @brief Тембр окремого голосу; DEFAULT використовує загальні налаштування синтезатора. */
+  enum class NoteTimbre : uint8_t
+  {
+    DEFAULT,
+    GLOBAL = DEFAULT,
+    STRINGS,
+    PIANO,
+    MALLET,
+    ORGAN,
+    GUITAR,
+    BASS,
+    PLUCKED,
+    ENSEMBLE,
+    BRASS,
+    REED,
+    PIPE,
+    SYNTH_LEAD,
+    SYNTH_PAD,
+    SYNTH_FX,
+    ETHNIC,
+    PERCUSSIVE,
+    SOUND_EFFECTS,
+    COUNT
+  };
+  #pragma pop_macro("DEFAULT")
+
   /**
    * @brief Режим мультимодального поканального фільтра (TPT SVF).
    */
@@ -182,6 +210,22 @@ namespace pixeler
     void noteOn(uint8_t note_id, float freq_hz);
 
     /**
+     * @brief Змінює гучність активного голосу із заданим ідентифікатором ноти.
+     *
+     * @param note_id Ідентифікатор ноти.
+     * @param level Нормалізована гучність від 0 до 1.
+     */
+    void setNoteLevel(uint8_t note_id, float level);
+
+    /**
+     * @brief Встановлює тембр активного голосу за ідентифікатором ноти.
+     *
+     * @param note_id Ідентифікатор ноти.
+     * @param timbre Тембр голосу.
+     */
+    void setNoteTimbre(uint8_t note_id, NoteTimbre timbre);
+
+    /**
      * @brief Запускає звучання MIDI-ноти (із застосуванням активного ладу setScale()).
      * Повторні виклики для вже утримуваної ноти ігноруються.
      *
@@ -217,6 +261,68 @@ namespace pixeler
      * @brief Миттєво глушить усі голоси, ударні та очищає хвости ефектів (доріжку лупера та патерни не видаляє).
      */
     void stopAllSound();
+
+    /**
+     * @brief Повертає кількість вільних місць у черзі команд синтезатора.
+     *
+     * @return Кількість доступних команд або нуль, якщо синтезатор не готовий.
+     */
+    uint8_t commandSlotsFree() const;
+
+    /**
+     * @brief Додає моносемпли 8 кГц до черги для мікшування при частоті виходу 32 кГц.
+     *
+     * @param samples Семпли PCM16.
+     * @param count Кількість семплів.
+     * @return true якщо всю порцію додано, false якщо черга заповнена або вихід недоступний.
+     */
+    bool queuePcm8k(const int16_t* samples, uint16_t count);
+
+    /**
+     * @brief Очищає чергу моносемплів.
+     */
+    void clearPcm8k();
+
+    /**
+     * @brief Повертає кількість семплів у черзі.
+     *
+     * @return Кількість семплів, що ще не передані на вихід.
+     */
+    uint16_t pcm8kQueued() const;
+
+    /**
+     * @brief Додає стереокадри PCM16 32 кГц до спільного аудіовиходу.
+     *
+     * @param samples Черговані ліві та праві семпли.
+     * @param count Кількість стереокадрів.
+     * @return true якщо всі кадри додано, false якщо черга заповнена або вихід недоступний.
+     */
+    bool queuePcm32k(const int16_t* samples, uint16_t count);
+
+    /** @brief Очищає чергу стереокадрів PCM. */
+    void clearPcm32k();
+
+    /**
+     * @brief Повертає кількість стереокадрів у черзі.
+     *
+     * @return Кількість кадрів, які ще не передані на вихід.
+     */
+    uint16_t pcm32kQueued() const;
+
+    /**
+     * @brief Встановлює гучність синтезованих голосів незалежно від PCM.
+     *
+     * @param level Нормалізована гучність від 0 до 1.
+     */
+    void setSynthLevel(float level);
+
+    /**
+     * @brief Встановлює гучність окремої PCM-черги.
+     *
+     * @param level Нормалізована гучність від 0 до 1.
+     * @param stereo true для стерео 32 кГц, false для моно 8 кГц.
+     */
+    void setPcmLevel(float level, bool stereo);
 
     /**
      * @brief Синхронно скидає фазу майстер-клоку, крокового секвенсора, драм-секвенсора та позицію лупера на початок такту.
@@ -1158,6 +1264,17 @@ namespace pixeler
     uint32_t _active_io_count{0u};
     uint32_t _last_tap_ms{0u};
     uint32_t _tap_intervals[4]{0u, 0u, 0u, 0u};
+    float _synth_level{1.0f};
+    float _pcm8_level{1.0f};
+    float _pcm32_level{1.0f};
+    int16_t _pcm_8k[640]{};
+    int16_t _pcm_32k[2048]{};
+    uint16_t _pcm_head{0};
+    uint16_t _pcm_tail{0};
+    uint16_t _pcm_count{0};
+    uint16_t _pcm32_head{0};
+    uint16_t _pcm32_tail{0};
+    uint16_t _pcm32_count{0};
     uint8_t _tap_count{0u};
     uint8_t _tap_idx{0u};
     bool _is_inited{false};

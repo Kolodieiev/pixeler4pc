@@ -19,7 +19,7 @@
 // limitations under the License.
 //===========================================================================
 //
-#include "lib/zlib/zlib.h"
+#include "../zlib/zlib.h"
 //
 // Convert 8-bit grayscale into RGB565
 //
@@ -80,7 +80,7 @@ int PNG_openRAM(PNGIMAGE* pPNG, uint8_t* pData, int iDataSize, PNG_DRAW_CALLBACK
   return PNGInit(pPNG);
 } /* PNG_openRAM() */
 
-#ifdef __linux__
+#ifdef __LINUX__
 int32_t readFile(PNGFILE* handle, uint8_t* buffer, int32_t length)
 {
   if (!handle->fHandle)
@@ -117,7 +117,7 @@ int PNG_openFile(PNGIMAGE* pPNG, const char* szFilename, PNG_DRAW_CALLBACK* pfnD
   fseek((FILE*)pPNG->PNGFile.fHandle, 0, SEEK_SET);
   return PNGInit(pPNG);
 } /* PNG_openFile() */
-#endif  // __linux__
+#endif  // __LINUX__
 void PNG_close(PNGIMAGE* pPNG)
 {
   if (pPNG->pfnClose)
@@ -688,7 +688,7 @@ PNG_STATIC int32_t readFLASH(PNGFILE* pFile, uint8_t* pBuf, int32_t iLen)
     iBytesRead = pFile->iSize - pFile->iPos;
   if (iBytesRead <= 0)
     return 0;
-  memcpy_P(pBuf, &pFile->pData[pFile->iPos], iBytesRead);
+  memcpy(pBuf, &pFile->pData[pFile->iPos], iBytesRead);
   pFile->iPos += iBytesRead;
   return iBytesRead;
 } /* readFLASH() */

@@ -21,13 +21,11 @@
 //
 #ifndef __PNGDEC__
 #define __PNGDEC__
-#if defined( __MACH__ ) || defined( __linux__ ) || defined( __MCUXPRESSO )
+#if defined( __MACH__ ) || defined( __LINUX__ ) || defined( __MCUXPRESSO )
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include <stdio.h>
-#define memcpy_P memcpy
-#define PROGMEM
 #else
 #include <Arduino.h>
 #endif
@@ -49,7 +47,7 @@
 // Defaults to 320 32-bit pixels max width
 // but can be overidden with a macro defined at compile time
 #ifndef PNG_MAX_BUFFERED_PIXELS
-#if defined( __linux__ ) || defined( __MACH__ )
+#if defined( __LINUX__ ) || defined( __MACH__ )
 #define PNG_MAX_BUFFERED_PIXELS 16386
 #else
 #define PNG_MAX_BUFFERED_PIXELS ((320*4 + 1)*2)
