@@ -127,11 +127,7 @@ static bool isPlayable(const char* filename)
  */
 static bool isJar(const char* filename)
 {
-  for (const char* extension : STR_JAR_EXTENSIONS)
-    if (endsWith(filename, extension))
-      return true;
-
-  return false;
+  return endsWith(filename, STR_JAR_EXTENSIONS);
 }
 
 /**
@@ -154,7 +150,7 @@ static bool isAudio(const char* filename)
  */
 static bool isPng(const char* filename)
 {
-  return endsWith(filename, STR_PNG_EXT, true);
+  return endsWith(filename, STR_PNG_EXT);
 }
 
 /**
@@ -165,8 +161,8 @@ static bool isPng(const char* filename)
  */
 static bool isImage(const char* filename)
 {
-  return isPng(filename) || endsWith(filename, STR_BMP_EXT) || endsWith(filename, STR_JPEG_EXT, true) ||
-      endsWith(filename, STR_JPG_EXT, true);
+  return isPng(filename) || endsWith(filename, STR_BMP_EXT) || endsWith(filename, STR_JPEG_EXT) ||
+      endsWith(filename, STR_JPG_EXT);
 }
 
 bool FilesContext::loop()

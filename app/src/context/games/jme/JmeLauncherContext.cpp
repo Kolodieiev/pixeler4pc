@@ -59,7 +59,7 @@ static bool fitsScreen(uint8_t index)
 
 JmeLauncherContext::JmeLauncherContext(const String& directory, const String& jar)
 {
-  setCpuFrequency(FREQ_BALANCED);
+  setCpuFrequency(FREQ_MAX);
   auto* layout = WidgetCreator::getEmptyLayout();
   setLayout(layout);
 
@@ -217,7 +217,7 @@ void JmeLauncherContext::startGame()
   {
     showToast(_game->getMsg().c_str(), TOAST_LENGTH_LONG);
     _game.reset();
-    setCpuFrequency(FREQ_BALANCED);
+    setCpuFrequency(FREQ_MAX);
     return;
   }
 
@@ -241,7 +241,7 @@ bool JmeLauncherContext::loop()
     showToast(_game->getMsg().c_str(), TOAST_LENGTH_LONG);
 
   _game.reset();
-  setCpuFrequency(FREQ_BALANCED);
+  setCpuFrequency(FREQ_MAX);
   _wait_back_release = true;
   _gui_enabled = true;
   getLayout()->drawForced();
