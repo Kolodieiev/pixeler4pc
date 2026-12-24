@@ -68,6 +68,14 @@ namespace pixeler
     return _canvas->drawCircularText(str, radius, angle, anchor, scroll_px);
   }
 
+  void DisplayWrapper::drawVerticalText(const char* str)
+  {
+#ifdef GRAPHICS_ENABLED
+    _canvas->drawVerticalText(str);
+    _is_buff_changed = true;
+#endif  // #ifdef GRAPHICS_ENABLED
+  }
+
   void DisplayWrapper::setPPA(bool state)
   {
   }

@@ -211,6 +211,13 @@ public:
    */
   uint32_t drawCircularText(const char* str, uint16_t radius, int16_t angle, float anchor, uint32_t scroll_px = 0);
 
+  /**
+   * @brief Draw U8g2 text rotated 270 degrees (90 degrees CCW, reading bottom-to-top) from the cursor.
+   *
+   * @param str Text in the current encoding.
+   */
+  void drawVerticalText(const char* str);
+
   size_t write(uint8_t ch);
   size_t write(const uint8_t* buffer, size_t size);
 
