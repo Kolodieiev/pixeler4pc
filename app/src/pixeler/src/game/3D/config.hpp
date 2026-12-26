@@ -4,7 +4,9 @@
 
 #define ENGINE3D_DIAGNOSTICS_ENABLED 1  // 1 — збирати профілювання часу, геометрії, тайлів та пам'яті; 0 — повністю виключити з компіляції.
 #define ENGINE3D_IRAM_ENABLED 0         // 1 — розміщувати гарячі функції растеризатора в IRAM (ESP32); 0 — звичайна компіляція у Flash.
-#define ENGINE3D_DEMO_ENABLED 1         // 1 — включати демо-сцену 3D у збірку та список ігор; 0 — повністю виключити з Flash.
+#ifndef ENGINE3D_DEMO_ENABLED
+#define ENGINE3D_DEMO_ENABLED 0         // 1 — включати демо-сцену 3D у збірку та список ігор; 0 — повністю виключити з Flash.
+#endif
 
 #if ENGINE3D_IRAM_ENABLED && defined(ESP_PLATFORM)
 #include <esp_attr.h>

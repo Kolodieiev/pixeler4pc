@@ -64,6 +64,11 @@ target_include_directories(main PRIVATE
 target_compile_features(main PRIVATE cxx_std_20)
 set_target_properties(main PROPERTIES CXX_EXTENSIONS ON)
 
+target_compile_definitions(main PRIVATE
+    JME_ENABLED=1
+    ENGINE3D_DEMO_ENABLED=1
+)
+
 target_compile_options(main PRIVATE
     -Wno-unknown-pragmas
     $<$<NOT:$<CONFIG:Debug>>:-O2;-flto=auto>
