@@ -16,13 +16,14 @@
 
 #include "defines.h"
 #include "manager/file/FileInfo.h"
-#include "config/sd_config.hpp"
 
 namespace pixeler
 {
   class FileManager
   {
   public:
+    static constexpr char SD_MOUNTPOINT[] = "/Pixeler";
+
     using TaskDoneHandler = std::function<void(bool result, void* arg)>;
     using CopyProgressHandler = std::function<void(uint8_t progress, void* arg)>;
 
