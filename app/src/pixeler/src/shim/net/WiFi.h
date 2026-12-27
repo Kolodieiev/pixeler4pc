@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <atomic>
+#include <cstdint>
 #include <memory>
 
 #include "IPAddress.h"
@@ -41,6 +41,13 @@ enum wifi_power_t : int8_t
   WIFI_POWER_5dBm = 20,
   WIFI_POWER_15dBm = 60,
   WIFI_POWER_19_5dBm = 78
+};
+
+enum wifi_ps_type_t : uint8_t
+{
+  WIFI_PS_NONE = 0,
+  WIFI_PS_MIN_MODEM = 1,
+  WIFI_PS_MAX_MODEM = 2
 };
 
 enum wifi_auth_mode_t : uint8_t
@@ -87,10 +94,8 @@ public:
   void persistent(bool persistent);
   bool setAutoReconnect(bool enabled);
   bool getAutoReconnect() const;
-  wl_status_t begin(const char* ssid, const char* password = nullptr, int32_t channel = 0,
-                    const uint8_t* bssid = nullptr, bool try_connect = true);
-  wl_status_t begin(const String& ssid, const String& password = String(), int32_t channel = 0,
-                    const uint8_t* bssid = nullptr, bool try_connect = true);
+  wl_status_t begin(const char* ssid, const char* password = nullptr, int32_t channel = 0, const uint8_t* bssid = nullptr, bool try_connect = true);
+  wl_status_t begin(const String& ssid, const String& password = String(), int32_t channel = 0, const uint8_t* bssid = nullptr, bool try_connect = true);
   wl_status_t begin();
   bool reconnect();
   uint8_t waitForConnectResult(unsigned long timeout = 60000);
@@ -108,18 +113,16 @@ public:
   uint8_t* BSSID(uint8_t index, uint8_t* buffer = nullptr);
   String BSSIDstr(uint8_t index);
   bool getNetworkInfo(uint8_t index, String& ssid, uint8_t& encryption, int32_t& rssi, uint8_t*& bssid, int32_t& channel);
-  int16_t scanNetworks(bool async = false, bool show_hidden = false, bool passive = false,
-                       uint32_t max_ms_per_chan = 300, uint8_t channel = 0, const char* ssid = nullptr,
-                       const uint8_t* bssid = nullptr);
+  int16_t scanNetworks(bool async = false, bool show_hidden = false, bool passive = false, uint32_t max_ms_per_chan = 300, uint8_t channel = 0, const char* ssid = nullptr, const uint8_t* bssid = nullptr);
   int16_t scanComplete() const;
   void scanDelete();
   void stopScan();
-  bool softAP(const char* ssid, const char* password = nullptr, int channel = 1, int hidden = 0,
-              int max_connection = 4);
+  bool softAP(const char* ssid, const char* password = nullptr, int channel = 1, int hidden = 0, int max_connection = 4);
   bool softAPdisconnect(bool wifi_off = false);
   String softAPSSID() const;
   bool setTxPower(wifi_power_t power);
   wifi_power_t getTxPower() const;
+  bool setSleep(wifi_ps_type_t sleep_type);
   IPAddress localIP() const;
   IPAddress softAPIP() const;
   bool enableIPv6(bool enabled = true);

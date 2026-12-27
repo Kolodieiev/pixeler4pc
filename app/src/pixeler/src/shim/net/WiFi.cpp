@@ -1,17 +1,19 @@
 #include "WiFi.h"
-#include "Network.h"
-#include "pc_network.h"
+
+#include <ifaddrs.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
-#include <ifaddrs.h>
 #include <mutex>
-#include <sys/socket.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
+
+#include "Network.h"
+#include "pc_network.h"
 
 static constexpr char PC_SSID[] = "Pixeler-PC";
 
@@ -49,6 +51,7 @@ struct WiFiClass::State
   wifi_mode_t mode{WIFI_MODE_NULL};
   wl_status_t status{WL_DISCONNECTED};
   wifi_power_t power{WIFI_POWER_19_5dBm};
+  wifi_ps_type_t sleep_type{WIFI_PS_MIN_MODEM};
   int16_t scan_result{WIFI_SCAN_FAILED};
   bool autoreconnect{false};
   bool ap_active{false};
@@ -60,7 +63,7 @@ WiFiClass::WiFiClass() : _state(std::make_unique<State>())
 {
   State* state = _state.get();
   state->worker = std::thread([state]()
-  {
+                              {
     std::unique_lock<std::mutex> lock(state->mutex);
     while (!state->stopping)
     {
@@ -96,8 +99,7 @@ WiFiClass::WiFiClass() : _state(std::make_unique<State>())
       lock.lock();
       state->dispatching = false;
       state->wake.notify_all();
-    }
-  });
+    } });
 }
 
 WiFiClass::~WiFiClass()
@@ -127,10 +129,12 @@ void WiFiClass::removeEvent(WiFiEventId_t id)
 {
   std::unique_lock<std::mutex> lock(_state->mutex);
   auto& handlers = _state->handlers;
-  handlers.erase(std::remove_if(handlers.begin(), handlers.end(), [id](const State::Handler& handler) { return handler.id == id; }),
+  handlers.erase(std::remove_if(handlers.begin(), handlers.end(), [id](const State::Handler& handler)
+                                { return handler.id == id; }),
                  handlers.end());
   if (_state->worker.get_id() != std::this_thread::get_id())
-    _state->wake.wait(lock, [this]() { return !_state->dispatching; });
+    _state->wake.wait(lock, [this]()
+                      { return !_state->dispatching; });
 }
 
 bool WiFiClass::mode(wifi_mode_t mode)
@@ -225,16 +229,17 @@ wl_status_t WiFiClass::begin()
   }
   return begin(ssid, password);
 }
-bool WiFiClass::reconnect() { return begin() != WL_CONNECT_FAILED; }
+bool WiFiClass::reconnect()
+{
+  return begin() != WL_CONNECT_FAILED;
+}
 uint8_t WiFiClass::waitForConnectResult(unsigned long timeout)
 {
   std::unique_lock<std::mutex> lock(_state->mutex);
   if (_state->status == WL_IDLE_STATUS)
   {
     const bool finished = _state->wake.wait_for(lock, std::chrono::milliseconds(timeout), [this]()
-    {
-      return _state->status != WL_IDLE_STATUS || _state->stopping;
-    });
+                                                { return _state->status != WL_IDLE_STATUS || _state->stopping; });
     if (!finished)
       return WL_CONNECT_FAILED;
   }
@@ -280,7 +285,10 @@ wl_status_t WiFiClass::status() const
   std::lock_guard<std::mutex> lock(_state->mutex);
   return _state->status;
 }
-bool WiFiClass::isConnected() const { return status() == WL_CONNECTED; }
+bool WiFiClass::isConnected() const
+{
+  return status() == WL_CONNECTED;
+}
 String WiFiClass::SSID() const
 {
   std::lock_guard<std::mutex> lock(_state->mutex);
@@ -296,10 +304,22 @@ String WiFiClass::psk() const
   std::lock_guard<std::mutex> lock(_state->mutex);
   return _state->password;
 }
-int8_t WiFiClass::RSSI() const { return isConnected() ? -42 : 0; }
-int32_t WiFiClass::RSSI(uint8_t index) const { return SSID(index).isEmpty() ? 0 : -42; }
-int32_t WiFiClass::channel() const { return getMode() == WIFI_MODE_NULL ? 0 : 1; }
-int32_t WiFiClass::channel(uint8_t index) const { return SSID(index).isEmpty() ? 0 : 1; }
+int8_t WiFiClass::RSSI() const
+{
+  return isConnected() ? -42 : 0;
+}
+int32_t WiFiClass::RSSI(uint8_t index) const
+{
+  return SSID(index).isEmpty() ? 0 : -42;
+}
+int32_t WiFiClass::channel() const
+{
+  return getMode() == WIFI_MODE_NULL ? 0 : 1;
+}
+int32_t WiFiClass::channel(uint8_t index) const
+{
+  return SSID(index).isEmpty() ? 0 : 1;
+}
 wifi_auth_mode_t WiFiClass::encryptionType(uint8_t index) const
 {
   return SSID(index).isEmpty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
@@ -349,7 +369,9 @@ int16_t WiFiClass::scanNetworks(bool async, bool, bool, uint32_t, uint8_t channe
     return WIFI_SCAN_RUNNING;
   _state->mode = static_cast<wifi_mode_t>(_state->mode | WIFI_MODE_STA);
   const int16_t count = (!ssid || std::strcmp(ssid, PC_SSID) == 0) &&
-                        (!bssid || std::memcmp(bssid, _state->bssid, 6) == 0) && (channel == 0 || channel == 1) ? 1 : 0;
+          (!bssid || std::memcmp(bssid, _state->bssid, 6) == 0) && (channel == 0 || channel == 1) ?
+      1 :
+      0;
   const uint32_t generation = ++_state->scan_generation;
   if (!async)
   {
@@ -373,7 +395,10 @@ void WiFiClass::scanDelete()
   ++_state->scan_generation;
   _state->scan_result = WIFI_SCAN_FAILED;
 }
-void WiFiClass::stopScan() { scanDelete(); }
+void WiFiClass::stopScan()
+{
+  scanDelete();
+}
 
 bool WiFiClass::softAP(const char* ssid, const char* password, int channel, int, int max_connection)
 {
@@ -421,6 +446,14 @@ wifi_power_t WiFiClass::getTxPower() const
   std::lock_guard<std::mutex> lock(_state->mutex);
   return _state->power;
 }
+bool WiFiClass::setSleep(wifi_ps_type_t sleep_type)
+{
+  std::lock_guard<std::mutex> lock(_state->mutex);
+  if (_state->mode == WIFI_MODE_NULL)
+    return false;
+  _state->sleep_type = sleep_type;
+  return true;
+}
 
 IPAddress WiFiClass::localIP() const
 {
@@ -442,7 +475,7 @@ IPAddress WiFiClass::localIP() const
     sockaddr_in local{};
     socklen_t length = sizeof(local);
     const bool found = ::connect(fd, reinterpret_cast<sockaddr*>(&destination), sizeof(destination)) == 0 &&
-                       getsockname(fd, reinterpret_cast<sockaddr*>(&local), &length) == 0;
+        getsockname(fd, reinterpret_cast<sockaddr*>(&local), &length) == 0;
     ::close(fd);
     if (found && local.sin_addr.s_addr != INADDR_ANY)
       return IPAddress(local.sin_addr.s_addr);
@@ -455,7 +488,10 @@ IPAddress WiFiClass::softAPIP() const
     return IPAddress();
   return localIP();
 }
-bool WiFiClass::enableIPv6(bool) { return getMode() != WIFI_MODE_NULL; }
+bool WiFiClass::enableIPv6(bool)
+{
+  return getMode() != WIFI_MODE_NULL;
+}
 IPAddress WiFiClass::linkLocalIPv6() const
 {
   if (!__networkReady())
@@ -509,8 +545,14 @@ IPAddress WiFiClass::softAPlinkLocalIPv6() const
 {
   return (getMode() & WIFI_MODE_AP) ? linkLocalIPv6() : IPAddress(IPv6);
 }
-int WiFiClass::hostByName(const char* host, IPAddress& result) { return Network.hostByName(host, result); }
-std::shared_ptr<std::atomic<uint32_t>> WiFiClass::__networkEpoch() const { return _state->network_epoch; }
+int WiFiClass::hostByName(const char* host, IPAddress& result)
+{
+  return Network.hostByName(host, result);
+}
+std::shared_ptr<std::atomic<uint32_t>> WiFiClass::__networkEpoch() const
+{
+  return _state->network_epoch;
+}
 std::weak_ptr<void> WiFiClass::__eventLifetime() const
 {
   std::lock_guard<std::mutex> lock(_state->mutex);
@@ -528,7 +570,9 @@ bool WiFiClass::__registerNetworkEndpoint(const std::shared_ptr<PcNetworkEndpoin
       (_state->status != WL_CONNECTED && !_state->ap_active))
     return false;
   auto& endpoints = _state->endpoints;
-  endpoints.erase(std::remove_if(endpoints.begin(), endpoints.end(), [](const auto& item) { return item.expired(); }), endpoints.end());
+  endpoints.erase(std::remove_if(endpoints.begin(), endpoints.end(), [](const auto& item)
+                                 { return item.expired(); }),
+                  endpoints.end());
   endpoints.emplace_back(endpoint);
   return true;
 }
