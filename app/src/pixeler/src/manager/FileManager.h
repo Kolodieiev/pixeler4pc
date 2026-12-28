@@ -160,6 +160,15 @@ namespace pixeler
     bool startRemoving(const char* path);
 
     /**
+     * @brief Запускає фонове затирання файлу нулями з подальшим видаленням.
+     *
+     * @param path Шлях до файлу без точки монтування.
+     * @return true - якщо задачу було успішно створено та запущено.
+     * @return false - якщо вже працює інша задача або шлях не вказує на файл.
+     */
+    bool startWiping(const char* path);
+
+    /**
      * @brief Запускає фонове копіювання файлу.
      *
      * @param from Шлях до джерела без точки монтування.
@@ -202,6 +211,15 @@ namespace pixeler
      * @return false - якщо операція завершилася невдачею
      */
     bool rmFile(const char* path);
+
+    /**
+     * @brief Перезаписує файл нулями на весь його розмір, синхронізує та видаляє в поточній задачі.
+     *
+     * @param path Шлях до файлу, вказаний без точки монтування.
+     * @return true - якщо файл успішно затерто та видалено.
+     * @return false - якщо операція завершилася невдачею.
+     */
+    bool wipeFile(const char* path);
 
     /**
      * @brief Рекурсивно видаляє каталог разом із вмістом у поточній задачі.
@@ -435,7 +453,8 @@ namespace pixeler
     {
       IDLE,
       COPY,
-      REMOVE
+      REMOVE,
+      WIPE
     };
 
     enum IndexMode : uint8_t
@@ -520,6 +539,8 @@ namespace pixeler
      * @return true, якщо задачу запущено, false у разі зайнятості або помилки.
      */
     bool startTask(Task task, const char* source, const char* destination);
+    bool wipeEntry();
+    bool wipeFileUnlocked(const char* path, bool cancellable);
 
     /**
      * @brief Виконує фонову операцію, повідомляє результат і завершує задачу.
@@ -601,10 +622,8 @@ namespace pixeler
      */
     void notifyCopyProgress(uint8_t progress);
 
-
     /** @brief Закриває потоки й відмонтовує карту під захопленим м'ютексом менеджера. */
     void releaseCardUnlocked();
-
 
     /**
      * @brief Перевіряє доступність кореневого каталогу під захопленим м'ютексом.
@@ -612,7 +631,6 @@ namespace pixeler
      * @return true, якщо кореневий каталог доступний, інакше false.
      */
     bool isMountedUnlocked() const;
-
 
   private:
     String _source_path;
@@ -630,7 +648,6 @@ namespace pixeler
     std::vector<FILE*> _open_files;
     portMUX_TYPE _state_lock = portMUX_INITIALIZER_UNLOCKED;
     uint32_t _active_removals{0};
-
 
     std::atomic<uint8_t> _copy_progress{0};
     std::atomic<CardState> _card_state{CardState::UNMOUNTED};
