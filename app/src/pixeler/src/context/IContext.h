@@ -10,9 +10,6 @@
 
 #pragma once
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
-
 #include <functional>
 
 #include "../defines.h"
@@ -21,7 +18,8 @@
 #include "../widget/IWidgetContainer.h"
 #include "../widget/notification/Notification.h"
 #include "../widget/text/Label.h"
-#include "cpu_config.h"
+#include "config/cpu_config.hpp"
+#include "defines.h"
 
 namespace pixeler
 {
