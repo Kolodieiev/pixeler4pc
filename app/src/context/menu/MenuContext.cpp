@@ -16,6 +16,7 @@
 #include "context/mp3/Mp3Context.h"
 #include "context/pref/PrefSelectContext.h"
 #include "context/reader/ReaderContext.h"
+#include "context/widgets_demo/WidgetsDemoContext.h"
 #include "context/wifi/WiFiContext.h"
 #include "widget/layout/EmptyLayout.h"
 #include "widget/menu/item/MenuItem.h"
@@ -28,6 +29,7 @@ static const char STR_FILES_ITEM[] = "Файли";
 static const char STR_GAME_ITEM[] = "Ігри";
 static const char STR_WIFI_ITEM[] = "Підключення";
 static const char STR_MAP_ITEM[] = "Мапа";
+static const char STR_WIDGETS_DEMO_ITEM[] = "Віджети";
 static constexpr char MENU_UNKNOWN_CONTEXT_PREFIX[] = "Невідомий ідентифікатор контексту: ";
 
 uint8_t MenuContext::_last_sel_item_pos;
@@ -63,6 +65,7 @@ MenuContext::MenuContext()
   addMenuItem(ID_ITEM_READER, STR_READER_ITEM, BOOK_IMG);
   addMenuItem(ID_ITEM_WIFI, STR_WIFI_ITEM, WIFI_IMG);
   addMenuItem(ID_ITEM_PREF_SEL, STR_PREFERENCES, SETTINGS_IMG);
+  addMenuItem(ID_ITEM_WIDGETS_DEMO, STR_WIDGETS_DEMO_ITEM, SETTINGS_IMG);
   //
   _scrollbar->setMax(_menu->getSize());
 
@@ -155,6 +158,9 @@ void MenuContext::ok()
       break;
     case ID_ITEM_PREF_SEL:
       context = new PrefSelectContext();
+      break;
+    case ID_ITEM_WIDGETS_DEMO:
+      context = new WidgetsDemoContext();
       break;
     default:
       log_e("%s%u", MENU_UNKNOWN_CONTEXT_PREFIX, static_cast<unsigned>(id));

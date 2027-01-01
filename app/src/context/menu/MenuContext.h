@@ -32,6 +32,7 @@ private:
     ID_ITEM_WIFI,
     ID_ITEM_PREF_SEL,
     ID_ITEM_MAP,
+    ID_ITEM_WIDGETS_DEMO,
   };
 
   FixedMenu* _menu;
