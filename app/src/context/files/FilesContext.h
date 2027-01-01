@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../InputKeyboard.h"
+#include "../KeyboardAdapter.h"
 #include "lib/lua/context/LuaContext.h"
 #include "lib/server/file/FileServer.h"
 #include "manager/FileManager.h"
@@ -335,7 +335,7 @@ private:
   ItemId _dialog_command{ID_ITEM_NEW_DIR};
   ItemId _transfer_command{ID_ITEM_COPY};
   uint8_t _upd_counter{0};
-  InputKeyboard _input_keyboard;
+  KeyboardAdapter _input_keyboard;
   bool _canceling{false};
   bool _removal_pending{false};
 };

@@ -608,7 +608,7 @@ namespace pixeler
       return (tab_w > MAX_CACHED_WIDTH) ? MAX_CACHED_WIDTH : static_cast<uint8_t>(tab_w);
     }
 
-    if (cp < 0x20u)
+    if (cp < 0x20u || cp == 0x7Fu)
       return 0u;
 
     if (cp <= 0x7Eu)
@@ -1055,18 +1055,63 @@ namespace pixeler
     uint32_t added_chars{0u};
     uint32_t added_nl{0u};
 
-    for (size_t i{0u}; i < byte_len; ++i)
+    size_t i{0u};
+    while (i < byte_len)
     {
-      const char c = text[i];
-      if (c == '\r' || c == '\0')
+      const uint8_t b0 = static_cast<uint8_t>(text[i]);
+      if (b0 <= 0x7Fu)
+      {
+        if (b0 != '\r' && b0 != '\0')
+        {
+          ++clean_len;
+          ++added_chars;
+          if (b0 == '\n')
+            ++added_nl;
+        }
+        ++i;
         continue;
+      }
 
-      ++clean_len;
-      if (c == '\n')
-        ++added_nl;
+      uint8_t seq_len{0u};
+      if (b0 >= 0xC2u && b0 <= 0xDFu)
+      {
+        if (i + 1u < byte_len && (static_cast<uint8_t>(text[i + 1u]) & 0xC0u) == 0x80u)
+          seq_len = 2u;
+      }
+      else if (b0 >= 0xE0u && b0 <= 0xEFu)
+      {
+        if (i + 2u < byte_len)
+        {
+          const uint8_t b1 = static_cast<uint8_t>(text[i + 1u]);
+          const uint8_t b2 = static_cast<uint8_t>(text[i + 2u]);
+          if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u &&
+              !(b0 == 0xE0u && b1 < 0xA0u) && !(b0 == 0xEDu && b1 > 0x9Fu))
+            seq_len = 3u;
+        }
+      }
+      else if (b0 >= 0xF0u && b0 <= 0xF4u)
+      {
+        if (i + 3u < byte_len)
+        {
+          const uint8_t b1 = static_cast<uint8_t>(text[i + 1u]);
+          const uint8_t b2 = static_cast<uint8_t>(text[i + 2u]);
+          const uint8_t b3 = static_cast<uint8_t>(text[i + 3u]);
+          if ((b1 & 0xC0u) == 0x80u && (b2 & 0xC0u) == 0x80u && (b3 & 0xC0u) == 0x80u &&
+              !(b0 == 0xF0u && b1 < 0x90u) && !(b0 == 0xF4u && b1 > 0x8Fu))
+            seq_len = 4u;
+        }
+      }
 
-      if ((static_cast<uint8_t>(c) & 0xC0u) != 0x80u)
-        ++added_chars;
+      if (seq_len == 0u)
+      {
+        log_e("TextArea: некоректна послідовність UTF-8");
+        clearText();
+        return false;
+      }
+
+      clean_len += seq_len;
+      ++added_chars;
+      i += seq_len;
     }
 
     if (clean_len == 0u)
@@ -2411,12 +2456,11 @@ namespace pixeler
     }
   }
 
-  uint16_t TextArea::syntaxColorAt(const size_t pos) const
+  uint16_t TextArea::syntaxColorAt(const size_t pos, LuaToken& token) const
   {
     if (!_lua_syntax_highlighting || pos >= getByteLen())
       return _text_color;
 
-    LuaToken token{};
     while (token.end <= pos)
       nextLuaToken(token);
 
@@ -2540,8 +2584,6 @@ namespace pixeler
     const uint16_t draw_w = (avail_w < static_cast<int16_t>(CURSOR_WIDTH)) ? static_cast<uint16_t>(avail_w) : CURSOR_WIDTH;
     const uint16_t draw_h = (avail_h < static_cast<int16_t>(_char_hgt)) ? static_cast<uint16_t>(avail_h) : _char_hgt;
 
-    // --- замінити все від цього місця (включно зі старими sel_start/sel_end та fillRect) до кінця методу ---
-
     const int16_t baseline_y = _drawn_cursor_y - _y_char_offset;
 
     if (isEmpty())
@@ -2601,27 +2643,29 @@ namespace pixeler
     _display.setTextWrap(false);
     _display.setTextBound(rect.x, rect.y, rect.w, rect.h);
 
-    // Відновлюємо символ під курсором та сусідній символ зліва на випадок перекриття гліфів
-    if (_drawn_cursor_pos < vis_end)
-    {
-      const uint8_t clen = utf8LenAt(_drawn_cursor_pos);
-      if (clen > 0u)
-      {
-        _display.setTextColor(pos_in_sel ? _sel_text_color : syntaxColorAt(_drawn_cursor_pos));
-        _display.setCursor(logical_x, baseline_y);
-        drawTextSlice(_drawn_cursor_pos, _drawn_cursor_pos + clen);
-      }
-    }
+    LuaToken token{};
 
+    // Відновлюємо сусідній символ зліва та символ під курсором на випадок перекриття гліфів
     if (_drawn_cursor_pos > line.start)
     {
       uint8_t prev_len{0u};
       const uint8_t prev_w = getCharWidthAt(prev_pos, prev_len);
       if (prev_len > 0u && logical_x >= static_cast<int16_t>(rect.x + prev_w))
       {
-        _display.setTextColor(prev_in_sel ? _sel_text_color : syntaxColorAt(prev_pos));
+        _display.setTextColor(prev_in_sel ? _sel_text_color : syntaxColorAt(prev_pos, token));
         _display.setCursor(logical_x - prev_w, baseline_y);
         drawTextSlice(prev_pos, _drawn_cursor_pos);
+      }
+    }
+
+    if (_drawn_cursor_pos < vis_end)
+    {
+      const uint8_t clen = utf8LenAt(_drawn_cursor_pos);
+      if (clen > 0u)
+      {
+        _display.setTextColor(pos_in_sel ? _sel_text_color : syntaxColorAt(_drawn_cursor_pos, token));
+        _display.setCursor(logical_x, baseline_y);
+        drawTextSlice(_drawn_cursor_pos, _drawn_cursor_pos + clen);
       }
     }
 

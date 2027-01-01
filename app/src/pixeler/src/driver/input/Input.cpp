@@ -97,6 +97,18 @@ namespace pixeler
     }
   }
 
+  bool Input::isHoldedRaw(BtnID btn_id) const
+  {
+    const auto it = _buttons.find(btn_id);
+    if (it == _buttons.end())
+    {
+      log_e("%s : id[%u]", STR_UNKNOWN_PIN, static_cast<unsigned>(btn_id));
+      return false;
+    }
+
+    return it->second.isHolded();
+  }
+
   bool Input::isPressed(BtnID btn_id)
   {
     try
@@ -170,6 +182,11 @@ namespace pixeler
       _touchscreen->lock(_hold_lock_time);
 
     return result;
+  }
+
+  bool Input::isHoldedRaw() const
+  {
+    return _touchscreen->isHolded();
   }
 
   bool Input::isPressed() const

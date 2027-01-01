@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "../InputKeyboard.h"
+#include "../KeyboardAdapter.h"
 #include "context/IContext.h"
 #include "widget/menu/FixedMenu.h"
 #include "widget/text/TextArea.h"
@@ -174,7 +174,7 @@ private:
   TextArea* _editor{nullptr};
   Keyboard* _keyboard{nullptr};
   FixedMenu* _menu{nullptr};
-  InputKeyboard _input_keyboard;
+  KeyboardAdapter _input_keyboard;
   MenuPage _menu_page{MENU_MAIN};
   uint8_t _color_index{0};
   bool _ready{false};

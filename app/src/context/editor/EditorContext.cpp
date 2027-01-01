@@ -223,7 +223,7 @@ void EditorContext::update()
 
 void EditorContext::handleEditingInput()
 {
-  using Action = InputKeyboard::Action;
+  using Action = KeyboardAdapter::Action;
   const Action action = _input_keyboard.readAction(_keyboard);
   switch (action)
   {
