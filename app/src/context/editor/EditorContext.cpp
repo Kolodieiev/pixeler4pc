@@ -204,7 +204,6 @@ void EditorContext::loadFile()
 
 EditorContext::~EditorContext()
 {
-  delete _shortcuts;
 }
 
 bool EditorContext::isReady() const
@@ -520,26 +519,22 @@ void EditorContext::showColorPalette(uint8_t index)
 void EditorContext::showShortcuts()
 {
   _menu->disable();
-  _shortcuts = new Notification(ID_SHORTCUTS_NOTICE);
-  _shortcuts->setWidth(UI_WIDTH - 2 * DIALOG_MARGIN);
-  _shortcuts->setHeight(SHORTCUTS_HEIGHT);
-  _shortcuts->setPos(DIALOG_MARGIN, (UI_HEIGHT - _shortcuts->getHeight()) / 2);
-  _shortcuts->setBackColor(THEME_NOTICE_BACK);
-  _shortcuts->setBorderColor(THEME_CONTEXT_BORDER);
-  Label* message = _shortcuts->getMsgLbl();
-  for (Label* label : {_shortcuts->getTitleLbl(), message, _shortcuts->getLeftLbl(), _shortcuts->getRightLbl()})
-  {
-    label->setBackColor(THEME_NOTICE_BACK);
-    label->setTextColor(THEME_TEXT);
-  }
+  Notification* shortcuts = new Notification(ID_SHORTCUTS_NOTICE);
+  shortcuts->setWidth(UI_WIDTH - 2 * DIALOG_MARGIN);
+  shortcuts->setHeight(SHORTCUTS_HEIGHT);
+  shortcuts->center();
+  shortcuts->setBackColor(THEME_NOTICE_BACK);
+  shortcuts->setBorderColor(THEME_CONTEXT_BORDER);
+  shortcuts->setTextColor(THEME_TEXT);
 
+  Label* message = shortcuts->getMsgLbl();
   message->setFont(font_6x12);
   message->setAlign(IWidget::ALIGN_START);
   message->setGravity(IWidget::GRAVITY_TOP);
-  _shortcuts->setTitleText(SHORTCUTS_TITLE);
-  _shortcuts->setMsgText(SHORTCUTS_MESSAGE);
-  _shortcuts->setRightText(BACK_BUTTON);
-  showNotification(_shortcuts);
+  shortcuts->setTitleText(SHORTCUTS_TITLE);
+  shortcuts->setMsgText(SHORTCUTS_MESSAGE);
+  shortcuts->setRightText(BACK_BUTTON);
+  showNotification(shortcuts);
   _state_handler = &EditorContext::handleShortcutsInput;
 }
 
@@ -550,8 +545,6 @@ void EditorContext::handleShortcutsInput()
 
   _menu->enable();
   hideNotification();
-  delete _shortcuts;
-  _shortcuts = nullptr;
   _state_handler = &EditorContext::handleMenuInput;
 }
 

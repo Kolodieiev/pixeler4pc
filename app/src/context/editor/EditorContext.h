@@ -174,7 +174,6 @@ private:
   TextArea* _editor{nullptr};
   Keyboard* _keyboard{nullptr};
   FixedMenu* _menu{nullptr};
-  Notification* _shortcuts{nullptr};
   InputKeyboard _input_keyboard;
   MenuPage _menu_page{MENU_MAIN};
   uint8_t _color_index{0};
